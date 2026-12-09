@@ -1,6 +1,9 @@
 package com.ecosoft.app.ui.map
 
-import android.view.MotionEvent
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.ColorMatrix
+import android.view.ViewOutlineProvider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -8,11 +11,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.ecosoft.app.core.designsystem.theme.LocalEcoDarkTheme
 import com.ecosoft.app.domain.map.GeoBounds
 import com.ecosoft.app.domain.map.MAX_MAP_ZOOM
 import com.ecosoft.app.domain.map.MIN_MAP_ZOOM
@@ -44,6 +49,9 @@ fun EcoMapView(
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentViewportCallback by rememberUpdatedState(onViewportChanged)
     val currentReadyCallback by rememberUpdatedState(onMapReady)
+    val darkTheme = LocalEcoDarkTheme.current
+    val loadingColor = MaterialTheme.colorScheme.surfaceContainer.toArgb()
+    val gridColor = MaterialTheme.colorScheme.outlineVariant.toArgb()
 
     val mapView = remember {
         MapView(context).apply {
@@ -51,6 +59,8 @@ fun EcoMapView(
             setTilesScaledToDpi(true)
             setMultiTouchControls(interactive)
             setBuiltInZoomControls(false)
+            outlineProvider = ViewOutlineProvider.BOUNDS
+            clipToOutline = true
             setUseDataConnection(true)
             setHorizontalMapRepetitionEnabled(false)
             setVerticalMapRepetitionEnabled(false)
@@ -58,9 +68,7 @@ fun EcoMapView(
             maxZoomLevel = MAX_MAP_ZOOM.toDouble()
             // Static maps must not steal the parent's scroll gestures.
             if (!interactive) {
-                setOnTouchListener { _, event ->
-                    event.actionMasked == MotionEvent.ACTION_UP
-                }
+                setOnTouchListener { _, _ -> true }
             }
             controller.setZoom(initialViewport.zoom.toDouble())
             runCatching {
@@ -118,9 +126,26 @@ fun EcoMapView(
     AndroidView(
         factory = { mapView },
         modifier = modifier,
-        update = { it.invalidate() },
+        update = {
+            it.mapOverlay.setColorFilter(if (darkTheme) darkTileFilter else lightTileFilter)
+            it.mapOverlay.setLoadingBackgroundColor(loadingColor)
+            it.mapOverlay.setLoadingLineColor(gridColor)
+            it.invalidate()
+        },
     )
 }
+
+// Apply the night palette to tiles only. Report pins and selection overlays
+// retain their semantic colors and attribution stays readable.
+private val lightTileFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+private val darkTileFilter = ColorMatrixColorFilter(
+    floatArrayOf(
+        -0.16f, -0.49f, -0.07f, 0f, 218f,
+        -0.16f, -0.49f, -0.07f, 0f, 218f,
+        -0.16f, -0.49f, -0.07f, 0f, 218f,
+         0f,     0f,     0f,    1f,   0f,
+    ),
+)
 
 private fun MapView.emitViewport(onChanged: (MapViewport) -> Unit) {
     val bounds = boundingBox ?: return

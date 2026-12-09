@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.ecosoft.app.core.designsystem.component.EcoPrimaryButton
 import com.ecosoft.app.core.designsystem.component.EcoTextAction
 import com.ecosoft.app.core.designsystem.component.FilterPill
+import com.ecosoft.app.core.designsystem.theme.EcoTheme
 import com.ecosoft.app.core.designsystem.theme.EcoSpacing
 import com.ecosoft.app.core.designsystem.theme.EcoType
 import com.ecosoft.app.domain.model.MunicipalFilters
@@ -75,7 +76,15 @@ fun InboxFiltersSheet(
             }
 
             FilterGroup("Prioridad") {
+                FilterPill("Todas", draft.priorities.isEmpty(), {
+                    draft = draft.copy(priorities = emptySet())
+                })
                 Priority.entries.forEach { priority ->
+                    val color = when (priority) {
+                        Priority.HIGH -> EcoTheme.colors.priorityHigh
+                        Priority.MEDIUM -> EcoTheme.colors.priorityMedium
+                        Priority.LOW -> EcoTheme.colors.priorityLow
+                    }
                     FilterPill(
                         label = priority.label,
                         selected = priority in draft.priorities,
@@ -84,11 +93,16 @@ fun InboxFiltersSheet(
                                 priorities = draft.priorities.toggle(priority),
                             )
                         },
+                        indicatorColor = color,
                     )
                 }
             }
 
             FilterGroup("Estado") {
+                val allStatuses = ReportStatus.entries.toSet()
+                FilterPill("Todos", draft.statuses == allStatuses, {
+                    draft = draft.copy(statuses = allStatuses)
+                })
                 ReportStatus.entries.forEach { status ->
                     FilterPill(
                         label = status.label,
@@ -128,10 +142,18 @@ fun InboxFiltersSheet(
             }
 
             FilterGroup("Fecha") {
+                FilterPill(
+                    label = "Todo el historial",
+                    selected = draft.fromEpochMs == 0L && draft.toEpochMs == null,
+                    onClick = {
+                        dateDays = null
+                        draft = draft.copy(fromEpochMs = 0L, toEpochMs = null)
+                    },
+                )
                 DATE_PRESETS.forEach { (days, label) ->
                     FilterPill(
                         label = label,
-                        selected = dateDays == days,
+                        selected = dateDays == days && (days != null || draft.fromEpochMs == null),
                         onClick = {
                             dateDays = days
                             if (days == null) {
@@ -205,5 +227,5 @@ private val DATE_PRESETS = listOf(
     7 to "7 días",
     30 to "30 días",
     90 to "90 días",
-    null to "Todos",
+    null to "Por defecto",
 )

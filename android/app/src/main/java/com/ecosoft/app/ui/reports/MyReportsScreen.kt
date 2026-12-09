@@ -1,20 +1,19 @@
 package com.ecosoft.app.ui.reports
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -41,7 +40,6 @@ import com.ecosoft.app.core.designsystem.component.EcoCard
 import com.ecosoft.app.core.designsystem.component.EcoErrorState
 import com.ecosoft.app.core.designsystem.component.EcoLoading
 import com.ecosoft.app.core.designsystem.component.EcoPrimaryButton
-import com.ecosoft.app.core.designsystem.component.EcoTopBar
 import com.ecosoft.app.core.designsystem.component.PriorityChip
 import com.ecosoft.app.core.designsystem.component.StatusChip
 import com.ecosoft.app.core.designsystem.icon.EcoIcons
@@ -49,6 +47,10 @@ import com.ecosoft.app.core.designsystem.theme.EcoShape
 import com.ecosoft.app.core.designsystem.theme.EcoSpacing
 import com.ecosoft.app.core.designsystem.theme.EcoType
 import com.ecosoft.app.ui.common.EcoAsyncImage
+import com.ecosoft.app.ui.common.CitizenDestinations
+import com.ecosoft.app.ui.common.EcoShell
+import com.ecosoft.app.core.navigation.Destinations
+import androidx.compose.material3.IconButton
 import com.ecosoft.app.domain.model.ReportSummary
 import com.ecosoft.app.ui.home.formatRelative
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -58,7 +60,8 @@ import androidx.compose.runtime.snapshotFlow
 /** "Mis reportes" (D5-T6): paginated, grouped by month, infinite scroll. */
 @Composable
 fun MyReportsScreen(
-    onBack: () -> Unit,
+    onSelect: (String) -> Unit,
+    onOpenNotifications: () -> Unit,
     onOpenReport: (String) -> Unit,
     onStartCapture: () -> Unit,
     onOpenPending: () -> Unit,
@@ -89,100 +92,114 @@ fun MyReportsScreen(
             .collect { viewModel.loadMore() }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
-            .windowInsetsPadding(WindowInsets.safeDrawing),
+    EcoShell(
+        title = "Historial",
+        destinations = CitizenDestinations,
+        selectedRoute = Destinations.MY_REPORTS,
+        onSelect = onSelect,
+        actions = {
+            IconButton(onClick = onOpenNotifications) {
+                Icon(EcoIcons.Notifications, contentDescription = "Notificaciones")
+            }
+        },
     ) {
-        EcoTopBar(
-            title = "Mis reportes",
-            navigationIcon = EcoIcons.Back,
-            onNavigationClick = onBack,
-        )
-        com.ecosoft.app.ui.pending.OfflineBanner(onSee = onOpenPending)
-        if (state.pending.isNotEmpty()) {
-            Column(modifier = Modifier.padding(horizontal = EcoSpacing.page, vertical = EcoSpacing.sm)) {
-                Text(
-                    text = "Pendientes de envío",
-                    style = EcoType.titleMd,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                state.pending.forEach { draft ->
-                    EcoCard(
-                        onClick = onOpenPending,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = EcoSpacing.xs),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = draft.categorySlug ?: "Reporte",
-                                style = EcoType.titleMd,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f),
-                            )
-                            com.ecosoft.app.core.designsystem.component.FilterPill(
-                                label = "Pendiente de envío",
-                                selected = false,
-                                onClick = onOpenPending,
-                            )
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) {
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = EcoSpacing.page),
+                horizontalArrangement = Arrangement.spacedBy(EcoSpacing.xs),
+            ) {
+                (listOf(null) + com.ecosoft.app.domain.model.ReportStatus.entries).forEach { status ->
+                    com.ecosoft.app.core.designsystem.component.FilterPill(
+                        status?.label ?: "Todos", state.status == status, { viewModel.filterByStatus(status) },
+                    )
+                }
+            }
+            com.ecosoft.app.ui.pending.OfflineBanner(onSee = onOpenPending)
+            if (state.pending.isNotEmpty()) {
+                Column(modifier = Modifier.padding(horizontal = EcoSpacing.page, vertical = EcoSpacing.sm)) {
+                    Text(
+                        text = "Pendientes de envío",
+                        style = EcoType.titleMd,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    state.pending.forEach { draft ->
+                        EcoCard(
+                            onClick = onOpenPending,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = EcoSpacing.xs),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = draft.categorySlug ?: "Reporte",
+                                    style = EcoType.titleMd,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                com.ecosoft.app.core.designsystem.component.FilterPill(
+                                    label = "Pendiente de envío",
+                                    selected = false,
+                                    onClick = onOpenPending,
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
-        when {
-            state.loading -> EcoLoading(modifier = Modifier.padding(EcoSpacing.page), rows = 4)
-            state.error != null -> EcoErrorState(
-                message = state.error.orEmpty(),
-                onRetry = viewModel::retry,
-                modifier = Modifier.padding(top = EcoSpacing.xl),
-            )
-            state.reports.isEmpty() -> EmptyReports(onStartCapture = onStartCapture)
-            else -> {
-                Text(
-                    text = "${state.total} reportes",
-                    style = EcoType.caption,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = EcoSpacing.page),
+            when {
+                state.loading -> EcoLoading(modifier = Modifier.padding(EcoSpacing.page), rows = 4)
+                state.error != null -> EcoErrorState(
+                    message = state.error.orEmpty(),
+                    onRetry = viewModel::retry,
+                    modifier = Modifier.padding(top = EcoSpacing.xl),
                 )
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        start = EcoSpacing.page,
-                        end = EcoSpacing.page,
-                        top = EcoSpacing.sm,
-                        bottom = EcoSpacing.xl,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(EcoSpacing.sm),
-                ) {
-                    state.groups.forEach { group ->
-                        item(key = "month-${group.yearMonth}") {
-                            Text(
-                                text = group.label,
-                                style = EcoType.titleMd,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(top = EcoSpacing.sm),
-                            )
+                state.reports.isEmpty() -> EmptyReports(onStartCapture = onStartCapture)
+                else -> {
+                    Text(
+                        text = "${state.total} reportes",
+                        style = EcoType.caption,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = EcoSpacing.page),
+                    )
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            start = EcoSpacing.page,
+                            end = EcoSpacing.page,
+                            top = EcoSpacing.sm,
+                            bottom = EcoSpacing.xl,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(EcoSpacing.sm),
+                    ) {
+                        state.groups.forEach { group ->
+                            item(key = "month-${group.yearMonth}") {
+                                Text(
+                                    text = group.label,
+                                    style = EcoType.titleMd,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(top = EcoSpacing.sm),
+                                )
+                            }
+                            items(group.reports, key = { it.id }) { report ->
+                                MyReportCard(
+                                    report = report,
+                                    onClick = { onOpenReport(report.id) },
+                                )
+                            }
                         }
-                        items(group.reports, key = { it.id }) { report ->
-                            MyReportCard(
-                                report = report,
-                                onClick = { onOpenReport(report.id) },
-                            )
-                        }
-                    }
-                    if (state.loadingMore) {
-                        item(key = "loading-more") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(EcoSpacing.md),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        if (state.loadingMore) {
+                            item(key = "loading-more") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(EcoSpacing.md),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                                }
                             }
                         }
                     }

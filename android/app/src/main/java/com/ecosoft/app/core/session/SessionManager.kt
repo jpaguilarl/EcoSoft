@@ -30,7 +30,8 @@ class SessionManager(
     /** Current user while authenticated; null otherwise. */
     val currentUser: StateFlow<User?> = _currentUser.asStateFlow()
 
-    private val accessRef = AtomicReference<String?>(null)
+    internal data class RequestCredentials(val userId: String?, val token: String?)
+    private val accessRef = AtomicReference(RequestCredentials(null, null))
     private val mutex = Mutex()
 
     /** Report id carried over from a deep link received before login. */
@@ -64,7 +65,9 @@ class SessionManager(
         return id
     }
 
-    val accessTokenOrNull: String? get() = accessRef.get()
+    val accessTokenOrNull: String? get() = accessRef.get().token
+
+    internal fun requestCredentials(): RequestCredentials = accessRef.get()
 
     /**
      * Reads the persisted session once at startup. A cached profile plus a
@@ -77,6 +80,7 @@ class SessionManager(
         val profileJson = store.readCachedProfile()
         val user = profileJson?.let(::parseProfile)
         if (refresh != null && user != null) {
+            accessRef.set(RequestCredentials(user.id, null))
             _currentUser.value = user
             _state.value = SessionState.Authenticated(user)
         } else {
@@ -88,7 +92,7 @@ class SessionManager(
 
     /** Swaps in a fresh access token after a silent refresh. */
     fun updateAccessToken(token: String) {
-        accessRef.set(token)
+        accessRef.updateAndGet { it.copy(token = token) }
     }
 
     /** Called after register/login/google/refresh succeed. */
@@ -97,20 +101,27 @@ class SessionManager(
         refreshToken: String,
         user: User,
         profileJson: String,
-    ) {
+        expectedRefreshToken: String? = null,
+    ): Boolean =
         mutex.withLock {
-            accessRef.set(accessToken)
+            if (expectedRefreshToken != null && store.readRefreshToken() != expectedRefreshToken) {
+                return@withLock false
+            }
             store.writeRefreshToken(refreshToken)
             store.writeCachedProfile(profileJson)
+            accessRef.set(RequestCredentials(user.id, accessToken))
             _currentUser.value = user
             _state.value = SessionState.Authenticated(user)
+            true
         }
-    }
 
     /** Clears every credential and emits [SessionState.Unauthenticated]. */
-    suspend fun logout() {
+    suspend fun logout(expectedRefreshToken: String? = null) {
         mutex.withLock {
-            accessRef.set(null)
+            if (expectedRefreshToken != null && store.readRefreshToken() != expectedRefreshToken) {
+                return@withLock
+            }
+            accessRef.set(RequestCredentials(null, null))
             pendingReportId = null
             _deepLinkReport.value = null
             store.clear()
@@ -133,6 +144,7 @@ class SessionManager(
             ProfileWire(user.id, user.email, user.displayName, user.role.wire),
         )
         mutex.withLock {
+            if (_currentUser.value?.id != user.id) return@withLock
             store.writeCachedProfile(profileJson)
             _currentUser.value = user
             if (_state.value is SessionState.Authenticated) {

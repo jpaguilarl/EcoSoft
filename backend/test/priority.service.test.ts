@@ -15,7 +15,16 @@ import {
   type PriorityZoneInput,
 } from '../src/modules/priority/priority.service.js';
 
-const config = DEFAULT_PRIORITY_CONFIG;
+const config: PriorityConfig = {
+  ...DEFAULT_PRIORITY_CONFIG,
+  weights: { severity: 0.35, type: 0.25, proximity: 0.25, frequency: 0.15 },
+  radiusM: 75,
+  zoneInfluenceM: 500,
+  altaMin: 70,
+  mediaMin: 40,
+  hazardFloor: 'media',
+  configVersion: 2,
+};
 
 function baseInput(overrides: Partial<Parameters<typeof computePriority>[0]> = {}) {
   return {
@@ -116,9 +125,10 @@ describe('proximity component', () => {
 describe('frequency component', () => {
   it.each([
     [1, 0],
-    [2, 25],
-    [3, 50],
-    [5, 100],
+    [2, 20],
+    [3, 40],
+    [5, 80],
+    [6, 100],
     [10, 100],
   ])('%i active reports → %i', (activeReports, expected) => {
     expect(frequencyScore(activeReports)).toBe(expected);
@@ -203,7 +213,7 @@ describe('level thresholds', () => {
 });
 
 describe('golden example (§3.1)', () => {
-  it('hazardous, severity high, school edge at 200 m and 3 active reports → 81.0 alta', () => {
+  it('hazardous, severity high, school edge at 200 m and 3 active reports → 79.5 alta', () => {
     const result = computePriority({
       severity: 3,
       typeWeight: 100,
@@ -222,9 +232,9 @@ describe('golden example (§3.1)', () => {
       config,
     });
 
-    expect(result.score).toBe(81);
+    expect(result.score).toBe(79.5);
     expect(result.level).toBe('alta');
-    expect(result.scoreBeforeFloor).toBe(81);
+    expect(result.scoreBeforeFloor).toBe(79.5);
     expect(result.appliedFloor).toBe(false);
     expect(result.breakdown).toEqual({
       configVersion: 2,
@@ -238,9 +248,9 @@ describe('golden example (§3.1)', () => {
         zoneType: 'colegio',
         distanceM: 200,
       },
-      frequency: { activeReports: 3, score: 50, weight: 0.15 },
-      total: 81,
-      scoreBeforeFloor: 81,
+      frequency: { activeReports: 3, score: 40, weight: 0.15 },
+      total: 79.5,
+      scoreBeforeFloor: 79.5,
       level: 'alta',
       appliedFloor: false,
     });
@@ -399,7 +409,29 @@ describe('configuration validation', () => {
     const parsed = parsePriorityConfig({});
     expect(parsed).toEqual(DEFAULT_PRIORITY_CONFIG);
     const result = computePriority(baseInput({ config: parsed }));
-    expect(result.breakdown.configVersion).toBe(2);
+    expect(result.breakdown.configVersion).toBe(3);
+  });
+
+  it('uses the backlog weights and the default thresholds for EcoSoft', () => {
+    const current = DEFAULT_PRIORITY_CONFIG;
+    const result = computePriority(
+      baseInput({
+        config: current,
+        severity: 3,
+        typeWeight: 100,
+        zones: [zone({ weight: 1 })],
+        activeReports: 6,
+      }),
+    );
+    expect(result.score).toBe(100);
+    expect(result.level).toBe('alta');
+    expect(result.breakdown.type.weight).toBe(0);
+    expect(result.breakdown.severity.weight).toBe(0.4);
+    expect(result.breakdown.proximity.weight).toBe(0.3);
+    expect(result.breakdown.frequency.weight).toBe(0.3);
+    expect(resolveLevel(33.99, current)).toBe('baja');
+    expect(resolveLevel(34, current)).toBe('media');
+    expect(resolveLevel(67, current)).toBe('alta');
   });
 });
 

@@ -37,6 +37,7 @@ interface DraftRepository {
 
     /** Oldest drafts that are due now and still under the attempt cap. */
     suspend fun dueForSync(now: Long, limit: Int, maxAttempts: Int): List<ReportDraft>
+    suspend fun hasRetryableWork(maxAttempts: Int): Boolean = false
 
     suspend fun syncedOlderThan(before: Long): List<ReportDraft>
 

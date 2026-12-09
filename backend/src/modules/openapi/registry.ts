@@ -157,4 +157,8 @@ export const API_TAGS = [
     description:
       'Device tokens for FCM, the in-app notification inbox and unread counts (D8). Push delivery is best-effort: the inbox is authoritative.',
   },
+  {
+    name: 'rewards',
+    description: 'Report verification, citizen wallet and municipal redemption workflow.',
+  },
 ] as const;

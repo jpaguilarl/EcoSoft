@@ -16,6 +16,7 @@ import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -64,7 +65,12 @@ class ReportRepositoryImpl @Inject constructor(
                 )
                 .apply { presigned.headers.forEach { (name, value) -> header(name, value) } }
                 .build()
-            uploadClient.newCall(request).execute().use { put ->
+            val upload = try {
+                uploadClient.newCall(request).execute()
+            } catch (_: IOException) {
+                return@withContext SubmitOutcome.Queued("No se pudo conectar con el servicio de fotos. El reporte sigue guardado.")
+            }
+            upload.use { put ->
                 if (!put.isSuccessful) {
                     return@withContext if (put.code in 400..499) {
                         SubmitOutcome.NeedsReview("No pudimos subir la foto. Intenta de nuevo.")
@@ -95,8 +101,10 @@ class ReportRepositoryImpl @Inject constructor(
             SubmitOutcome.Created(body.toCreated())
         } catch (error: DomainError) {
             mapDomainError(error)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: IOException) {
-            SubmitOutcome.Queued("Sin conexión. Guardamos tu reporte en el dispositivo.")
+            SubmitOutcome.Queued("No pudimos conectar con EcoSoft. El reporte sigue guardado.")
         } catch (error: Exception) {
             SubmitOutcome.Queued("No pudimos enviar el reporte. Reintentaremos.")
         }
@@ -114,7 +122,7 @@ class ReportRepositoryImpl @Inject constructor(
                 else -> SubmitOutcome.Queued(error.detail ?: "El servidor no respondió")
             }
             is DomainError.Network, is DomainError.Timeout ->
-                SubmitOutcome.Queued("Sin conexión. Guardamos tu reporte en el dispositivo.")
+                SubmitOutcome.Queued("No pudimos conectar con EcoSoft. El reporte sigue guardado.")
             is DomainError.Server -> SubmitOutcome.Queued("El servicio no está disponible")
             is DomainError.Unexpected -> SubmitOutcome.Queued("Error inesperado al enviar")
         }
@@ -122,7 +130,7 @@ class ReportRepositoryImpl @Inject constructor(
 
     private fun mapDomainError(error: DomainError): SubmitOutcome = when (error) {
         is DomainError.Network, is DomainError.Timeout ->
-            SubmitOutcome.Queued("Sin conexión. Guardamos tu reporte en el dispositivo.")
+            SubmitOutcome.Queued("No pudimos conectar con EcoSoft. El reporte sigue guardado.")
         is DomainError.Server -> SubmitOutcome.Queued("El servicio no está disponible")
         is DomainError.Api -> if (error.isSessionExpired) {
             SubmitOutcome.AuthRequired("Tu sesión expiró. Inicia sesión de nuevo.")

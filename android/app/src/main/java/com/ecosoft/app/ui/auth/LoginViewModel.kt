@@ -48,6 +48,8 @@ class LoginViewModel @Inject constructor(
 
     fun onGoogleMessage(message: String) = update { copy(googleUnavailableMessage = message) }
 
+    suspend fun googleClientId(): String? = googleSignIn.clientId()
+
     fun dismissGoogleMessage() = update { copy(googleUnavailableMessage = null) }
 
     fun dismissGeneralError() = update { copy(generalError = null) }

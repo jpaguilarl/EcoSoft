@@ -41,6 +41,7 @@ import kotlinx.coroutines.launch
 import com.ecosoft.app.R
 import com.ecosoft.app.BuildConfig
 import com.ecosoft.app.core.designsystem.component.EcoDivider
+import com.ecosoft.app.core.designsystem.component.EcoLogo
 import com.ecosoft.app.core.designsystem.component.EcoPrimaryButton
 import com.ecosoft.app.core.designsystem.component.EcoTextAction
 import com.ecosoft.app.core.designsystem.component.EcoTextField
@@ -57,6 +58,7 @@ import com.ecosoft.app.core.designsystem.theme.EcoType
 fun LoginScreen(
     onOpenRegister: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onRecoverPassword: () -> Unit,
     viewModel: LoginViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -89,11 +91,7 @@ fun LoginScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(EcoSpacing.xl))
-            Text(
-                text = "EcoSoft",
-                style = EcoType.displayLgMobile,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            EcoLogo(Modifier.size(128.dp))
             Spacer(Modifier.height(EcoSpacing.sm))
             Text(
                 text = "Tu reporte ayuda a mantener la ciudad limpia.",
@@ -156,19 +154,10 @@ fun LoginScreen(
                     loading = state.loading,
                     fullWidth = true,
                 )
+                EcoTextAction("¿Olvidaste tu contraseña?", onRecoverPassword)
 
-                val googleHandler = if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()) {
-                    rememberGoogleSignInHandler(viewModel)
-                } else {
-                    null
-                }
-                if (googleHandler != null) {
-                    EcoDivider(label = "o continúa con")
-                    GoogleButton(
-                        enabled = !state.loading,
-                        onClick = googleHandler,
-                    )
-                }
+                EcoDivider(label = "o continúa con")
+                GoogleButton(enabled = !state.loading, onClick = rememberGoogleSignInHandler(viewModel))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
@@ -197,7 +186,7 @@ fun LoginScreen(
     }
 }
 @Composable
-private fun GoogleButton(enabled: Boolean, onClick: () -> Unit) {
+internal fun GoogleButton(enabled: Boolean, onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
@@ -205,10 +194,14 @@ private fun GoogleButton(enabled: Boolean, onClick: () -> Unit) {
             .fillMaxWidth()
             .height(56.dp),
         shape = com.ecosoft.app.core.designsystem.theme.EcoShape.full,
+        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
     ) {
         Icon(
             painter = painterResource(R.drawable.ic_google),
             contentDescription = null,
+            tint = androidx.compose.ui.graphics.Color.Unspecified,
             modifier = Modifier.size(20.dp),
         )
         Spacer(Modifier.size(12.dp))
@@ -221,7 +214,7 @@ private fun GoogleButton(enabled: Boolean, onClick: () -> Unit) {
  * a snackbar message and never block email/password access.
  */
 @Composable
-private fun rememberGoogleSignInHandler(viewModel: LoginViewModel): () -> Unit {
+internal fun rememberGoogleSignInHandler(viewModel: LoginViewModel): () -> Unit {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val credentialManager = androidx.compose.runtime.remember {
@@ -230,10 +223,14 @@ private fun rememberGoogleSignInHandler(viewModel: LoginViewModel): () -> Unit {
     return {
         scope.launch {
             try {
-                val option = com.google.android.libraries.identity.googleid.GetGoogleIdOption.Builder()
-                    .setServerClientId(BuildConfig.GOOGLE_WEB_CLIENT_ID)
-                    .setFilterByAuthorizedAccounts(false)
-                    .build()
+                val clientId = BuildConfig.GOOGLE_WEB_CLIENT_ID.takeIf { it.isNotBlank() }
+                    ?: viewModel.googleClientId()
+                if (clientId.isNullOrBlank()) {
+                    viewModel.onGoogleMessage("El acceso con Google aún no está habilitado para esta versión de EcoSoft.")
+                    return@launch
+                }
+                val option = com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+                    .Builder(clientId).build()
                 val request = androidx.credentials.GetCredentialRequest.Builder()
                     .addCredentialOption(option)
                     .build()
@@ -248,12 +245,18 @@ private fun rememberGoogleSignInHandler(viewModel: LoginViewModel): () -> Unit {
                 } else {
                     viewModel.onGoogleMessage("No se pudo obtener la cuenta de Google")
                 }
+            } catch (_: androidx.credentials.exceptions.GetCredentialCancellationException) {
+                // The user closed the account picker.
             } catch (error: androidx.credentials.exceptions.GetCredentialException) {
                 if (error is androidx.credentials.exceptions.NoCredentialException) {
                     viewModel.onGoogleMessage("No hay cuentas de Google disponibles en este dispositivo")
                 } else {
-                    viewModel.onGoogleMessage("No se seleccionó una cuenta de Google")
+                    viewModel.onGoogleMessage("Google no pudo abrir el selector de cuentas. Comprueba el acceso de Google en el dispositivo.")
                 }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: com.ecosoft.app.core.network.DomainError) {
+                viewModel.onGoogleMessage("No pudimos consultar la configuración de Google en EcoSoft. Puedes entrar con tu correo.")
             } catch (error: Exception) {
                 viewModel.onGoogleMessage("Google Sign-In no está disponible en este dispositivo")
             }

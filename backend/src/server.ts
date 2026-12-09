@@ -5,12 +5,14 @@ import { closePool } from './db/pool.js';
 import { createLogger } from './lib/logger.js';
 import { startPriorityJobWorker } from './modules/priority/priority.jobs.js';
 import { startNotificationJobWorker } from './modules/notifications/notifications.jobs.js';
+import { provisionMunicipalAccount } from './modules/auth/municipal-provisioning.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 async function main(): Promise<void> {
   const config = loadConfig();
   const logger = createLogger(config);
+  await provisionMunicipalAccount(process.env['MUNICIPAL_PROVISIONING'], logger);
   const app = createApp({ config, logger });
 
   const server: Server = app.listen(config.port, () => {

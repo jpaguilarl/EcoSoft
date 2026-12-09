@@ -1,6 +1,8 @@
 package com.ecosoft.app.ui.reports
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,13 +28,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ecosoft.app.core.designsystem.component.EcoCard
@@ -51,6 +58,7 @@ import com.ecosoft.app.ui.common.EcoAsyncImage
 import com.ecosoft.app.domain.map.ReportGrouping
 import com.ecosoft.app.domain.model.ReportDetail
 import com.ecosoft.app.domain.model.ReportStatus
+import com.ecosoft.app.core.designsystem.theme.reportStatusColors
 import com.ecosoft.app.domain.model.WasteStream
 import android.graphics.drawable.BitmapDrawable
 import androidx.compose.ui.graphics.toArgb
@@ -117,12 +125,36 @@ fun ReportDetailScreen(
 }
 
 @Composable
-private fun DetailContent(
+internal fun DetailContent(
     detail: ReportDetail,
     priorityReason: String,
     onOpenMap: (Double, Double) -> Unit,
+    examplePhoto: Int? = null,
+    exampleArea: String? = null,
 ) {
     val dateFormat = rememberDateFormatter()
+    var photoOpen by rememberSaveable { mutableStateOf(false) }
+    val hasPhoto = examplePhoto != null || detail.imageUrl != null
+    if (photoOpen && hasPhoto) {
+        Dialog(onDismissRequest = { photoOpen = false }) {
+            Surface(shape = EcoShape.lg) {
+                Column {
+                    DetailPhoto(
+                        url = detail.imageUrl,
+                        examplePhoto = examplePhoto,
+                        contentDescription = "Fotografía ampliada del reporte",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().height(340.dp),
+                    )
+                    EcoSecondaryButton(
+                        text = "Cerrar foto",
+                        onClick = { photoOpen = false },
+                        modifier = Modifier.fillMaxWidth().padding(EcoSpacing.md),
+                    )
+                }
+            }
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -135,12 +167,15 @@ private fun DetailContent(
                 .aspectRatio(16f / 9f)
                 .clip(EcoShape.lg),
         ) {
-            if (detail.imageUrl != null) {
-                EcoAsyncImage(
-                    model = detail.imageUrl,
+            if (hasPhoto) {
+                DetailPhoto(
+                    url = detail.imageUrl,
+                    examplePhoto = examplePhoto,
                     contentDescription = "Foto del reporte de ${detail.category.name}",
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().clickable(onClickLabel = "Ampliar foto") {
+                        photoOpen = true
+                    },
                 )
             } else {
                 Box(
@@ -183,6 +218,7 @@ private fun DetailContent(
             Timeline(detail = detail, dateFormat = dateFormat)
 
             SectionTitle("Ubicación")
+            exampleArea?.let { Text(it, style = EcoType.bodyMd) }
             LocationCard(detail = detail, onOpenMap = onOpenMap)
 
             if (detail.aiLabels.isNotEmpty()) {
@@ -230,6 +266,8 @@ private fun DetailContent(
             }
 
             SectionTitle("Prioridad")
+            Text("Severidad ${detail.severity.label} · Puntaje ${detail.priorityScore}/100", style = EcoType.bodyMd)
+            if (exampleArea == null) com.ecosoft.app.ui.common.ReportAssistant(detail = detail)
             Text(
                 text = priorityReason,
                 style = EcoType.bodyMd,
@@ -253,6 +291,21 @@ private fun DetailContent(
 }
 
 @Composable
+private fun DetailPhoto(
+    url: String?,
+    examplePhoto: Int?,
+    contentDescription: String,
+    contentScale: ContentScale,
+    modifier: Modifier,
+) {
+    if (examplePhoto != null) {
+        Image(painterResource(examplePhoto), contentDescription, modifier, contentScale = contentScale)
+    } else {
+        EcoAsyncImage(url, contentDescription, modifier, contentScale)
+    }
+}
+
+@Composable
 private fun Timeline(detail: ReportDetail, dateFormat: SimpleDateFormat) {
     val reached = detail.timeline.map { it.toStatus }.toSet()
     val steps = listOf(
@@ -270,7 +323,7 @@ private fun Timeline(detail: ReportDetail, dateFormat: SimpleDateFormat) {
                         modifier = Modifier
                             .size(14.dp)
                             .background(
-                                if (isReached) MaterialTheme.colorScheme.primary
+                                if (isReached) reportStatusColors(status).color
                                 else MaterialTheme.colorScheme.outlineVariant,
                                 CircleShape,
                             ),

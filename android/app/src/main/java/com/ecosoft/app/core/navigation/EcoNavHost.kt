@@ -13,10 +13,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navDeepLink
 import androidx.navigation.navigation
-import com.ecosoft.app.BuildConfig
 import com.ecosoft.app.domain.model.SessionState
 import com.ecosoft.app.domain.model.UserRole
 import com.ecosoft.app.ui.auth.LoginScreen
+import com.ecosoft.app.ui.auth.WelcomeScreen
 import com.ecosoft.app.ui.capture.CameraScreen
 import com.ecosoft.app.ui.capture.ConfirmReportScreen
 import com.ecosoft.app.ui.capture.SuccessScreen
@@ -43,7 +43,7 @@ import com.ecosoft.app.ui.splash.SplashScreen
 
 /**
  * Root navigation shell driven by [SessionState] (D2-T11):
- * `splash` → login/register or the role graph. Deep links to reports received
+ * `splash` → welcome or the role graph. Deep links to reports received
  * before login are parked in the SessionManager and resolved afterwards.
  */
 @Composable
@@ -56,14 +56,14 @@ fun EcoNavHost() {
 
     fun roleGraph(role: UserRole): String = when (role) {
         UserRole.CITIZEN -> Destinations.CITIZEN_GRAPH
-        UserRole.MUNICIPAL -> Destinations.MUNICIPAL_GRAPH
+        UserRole.MUNICIPAL, UserRole.ADMIN -> Destinations.MUNICIPAL_GRAPH
     }
 
     val onTabSelect: (String) -> Unit = { route ->
         val role = (sessionState as? SessionState.Authenticated)?.user?.role ?: UserRole.CITIZEN
         val graphStart = when (role) {
             UserRole.CITIZEN -> Destinations.CITIZEN_HOME
-            UserRole.MUNICIPAL -> Destinations.MUNICIPAL_INBOX
+            UserRole.MUNICIPAL, UserRole.ADMIN -> Destinations.MUNICIPAL_INBOX
         }
         navController.navigate(route) {
             // Keep the role's start destination at the bottom of the back
@@ -76,7 +76,7 @@ fun EcoNavHost() {
     }
 
     // Session-state routing: auth screens hand over to the role shell and any
-    // state loss (logout, TOKEN_REUSED, SESSION_EXPIRED) lands back on login.
+    // state loss (logout, TOKEN_REUSED, SESSION_EXPIRED) returns to welcome.
     LaunchedEffect(sessionState) {
         val currentRoute = navController.currentDestination?.route
         when (val state = sessionState) {
@@ -95,7 +95,7 @@ fun EcoNavHost() {
             }
             SessionState.Unauthenticated -> {
                 if (currentRoute != null && currentRoute !in Destinations.AUTH_ROUTES) {
-                    navController.navigate(Destinations.LOGIN) {
+                    navController.navigate(Destinations.WELCOME) {
                         popUpTo(0) { inclusive = true }
                         launchSingleTop = true
                     }
@@ -127,15 +127,35 @@ fun EcoNavHost() {
             SplashScreen(onRestore = appViewModel::restore)
         }
 
-        composable(Destinations.LOGIN) {
-            LoginScreen(
+        composable(Destinations.WELCOME) {
+            WelcomeScreen(
+                onOpenLogin = { navController.navigate(Destinations.LOGIN) { launchSingleTop = true } },
                 onOpenRegister = { navController.navigate(Destinations.REGISTER) { launchSingleTop = true } },
                 onOpenPrivacy = { navController.navigate(Destinations.PRIVACY) },
             )
         }
+        composable(Destinations.LOGIN) {
+            LoginScreen(
+                onRecoverPassword = { navController.navigate(Destinations.RECOVERY) },
+                onOpenRegister = { navController.navigate(Destinations.REGISTER) { launchSingleTop = true } },
+                onOpenPrivacy = { navController.navigate(Destinations.PRIVACY) },
+            )
+        }
+        composable(Destinations.RECOVERY) {
+            com.ecosoft.app.ui.auth.RecoveryScreen(onBack = { navController.popBackStack() })
+        }
         composable(Destinations.REGISTER) {
             RegisterScreen(
-                onBackToLogin = { navController.popBackStack() },
+                onBackToLogin = {
+                    if (navController.previousBackStackEntry?.destination?.route == Destinations.LOGIN) {
+                        navController.popBackStack()
+                    } else {
+                        navController.navigate(Destinations.LOGIN) {
+                            popUpTo(Destinations.REGISTER) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                },
                 onOpenPrivacy = { navController.navigate(Destinations.PRIVACY) },
             )
         }
@@ -157,12 +177,10 @@ fun EcoNavHost() {
                     onContinueDraft = { draftId ->
                         navController.navigate(Destinations.confirm(draftId))
                     },
+                    onOpenMap = { onTabSelect(Destinations.CITIZEN_MAP) },
+                    onOpenHistory = { onTabSelect(Destinations.MY_REPORTS) },
                     onOpenReport = { reportId ->
-                        if (reportId == "mine") {
-                            navController.navigate(Destinations.MY_REPORTS) { launchSingleTop = true }
-                        } else {
-                            navController.navigate(Destinations.reportDetail(reportId))
-                        }
+                        navController.navigate(Destinations.reportDetail(reportId))
                     },
                     onOpenCategories = {
                         navController.navigate(Destinations.CATEGORIES) { launchSingleTop = true }
@@ -194,11 +212,8 @@ fun EcoNavHost() {
                     destinations = CitizenDestinations,
                     selectedRoute = Destinations.CITIZEN_PROFILE,
                     onSelect = onTabSelect,
-                    onOpenGallery = if (BuildConfig.DEBUG) {
-                        { navController.navigate(Destinations.GALLERY) }
-                    } else {
-                        null
-                    },
+                    onOpenPrivacy = { navController.navigate(Destinations.PRIVACY) },
+                    onOpenRewards = { navController.navigate(Destinations.REWARDS) },
                     onOpenReports = {
                         navController.navigate(Destinations.MY_REPORTS) { launchSingleTop = true }
                     },
@@ -235,9 +250,9 @@ fun EcoNavHost() {
                         navController.navigate(Destinations.municipalReport(reportId))
                     },
                     onStartCapture = {},
-                    onOpenZones = {
-                        navController.navigate(Destinations.ZONES) { launchSingleTop = true }
-                    },
+                    onOpenZones = if ((sessionState as? SessionState.Authenticated)?.user?.role == UserRole.ADMIN) {
+                        { navController.navigate(Destinations.ZONES) { launchSingleTop = true } }
+                    } else null,
                 )
             }
             composable(Destinations.MUNICIPAL_PROFILE) {
@@ -245,14 +260,11 @@ fun EcoNavHost() {
                     destinations = MunicipalDestinations,
                     selectedRoute = Destinations.MUNICIPAL_PROFILE,
                     onSelect = onTabSelect,
-                    onOpenGallery = if (BuildConfig.DEBUG) {
-                        { navController.navigate(Destinations.GALLERY) }
-                    } else {
-                        null
-                    },
-                    onOpenZones = {
-                        navController.navigate(Destinations.ZONES) { launchSingleTop = true }
-                    },
+                    onOpenPrivacy = { navController.navigate(Destinations.PRIVACY) },
+                    onOpenRewards = { navController.navigate(Destinations.MUNICIPAL_REWARDS) },
+                    onOpenZones = if ((sessionState as? SessionState.Authenticated)?.user?.role == UserRole.ADMIN) {
+                        { navController.navigate(Destinations.ZONES) { launchSingleTop = true } }
+                    } else null,
                     onOpenInfo = { section ->
                         navController.navigate(Destinations.info(section)) { launchSingleTop = true }
                     },
@@ -366,13 +378,16 @@ fun EcoNavHost() {
                 }.getOrDefault(""),
                 queued = backStackEntry.arguments?.getBoolean("queued") ?: false,
                 onBackHome = { navController.popBackStack() },
-                onViewPending = { navController.popBackStack() },
+                onViewPending = { navController.navigate(Destinations.PENDING) { launchSingleTop = true } },
             )
         }
 
         composable(Destinations.MY_REPORTS) {
             MyReportsScreen(
-                onBack = { navController.popBackStack() },
+                onSelect = onTabSelect,
+                onOpenNotifications = {
+                    navController.navigate(Destinations.NOTIFICATIONS) { launchSingleTop = true }
+                },
                 onOpenReport = { reportId ->
                     navController.navigate(Destinations.reportDetail(reportId))
                 },
@@ -383,6 +398,14 @@ fun EcoNavHost() {
                     navController.navigate(Destinations.PENDING) { launchSingleTop = true }
                 },
             )
+        }
+
+        composable(Destinations.REWARDS) {
+            com.ecosoft.app.ui.rewards.RewardsScreen(municipal = false, onBack = { navController.popBackStack() })
+        }
+
+        composable(Destinations.MUNICIPAL_REWARDS) {
+            com.ecosoft.app.ui.rewards.RewardsScreen(municipal = true, onBack = { navController.popBackStack() })
         }
 
         composable(Destinations.PENDING) {
@@ -429,7 +452,7 @@ fun EcoNavHost() {
         ) { backStackEntry ->
             val role = (sessionState as? SessionState.Authenticated)?.user?.role
             val reportId = backStackEntry.arguments?.getString("reportId").orEmpty()
-            if (role == UserRole.MUNICIPAL) {
+            if (role == UserRole.MUNICIPAL || role == UserRole.ADMIN) {
                 LaunchedEffect(reportId) {
                     navController.navigate(Destinations.municipalReport(reportId)) {
                         popUpTo(Destinations.REPORT_DETAIL) { inclusive = true }

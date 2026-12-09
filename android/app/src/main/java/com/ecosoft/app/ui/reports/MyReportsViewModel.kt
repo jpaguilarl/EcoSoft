@@ -30,6 +30,7 @@ data class MyReportsUiState(
     val page: Int = 0,
     val total: Int = 0,
     val endReached: Boolean = false,
+    val status: com.ecosoft.app.domain.model.ReportStatus? = null,
 )
 
 /** Paginated history grouped by month with de-duplication (D5-T6). */
@@ -43,6 +44,7 @@ class MyReportsViewModel @Inject constructor(
     val state: StateFlow<MyReportsUiState> = _state.asStateFlow()
     private val seen = mutableSetOf<String>()
     private var firstResumeSkipped = false
+    private var pageLoad: kotlinx.coroutines.Job? = null
 
     init {
         loadPage(reset = true)
@@ -92,11 +94,18 @@ class MyReportsViewModel @Inject constructor(
         loadPage(reset = true)
     }
 
+    fun filterByStatus(status: com.ecosoft.app.domain.model.ReportStatus?) {
+        if (_state.value.status == status) return
+        _state.update { it.copy(status = status, reports = emptyList(), groups = emptyList(), loading = true, page = 0) }
+        loadPage(reset = true)
+    }
+
     private fun loadPage(reset: Boolean, refreshing: Boolean = false) {
-        viewModelScope.launch {
+        if (reset) pageLoad?.cancel()
+        pageLoad = viewModelScope.launch {
             val nextPage = if (reset) 1 else _state.value.page + 1
             try {
-                val page = repository.myReports(nextPage, PAGE_SIZE)
+                val page = repository.myReports(nextPage, PAGE_SIZE, _state.value.status)
                 if (reset) seen.clear()
                 val fresh = page.items.filter { seen.add(it.id) }
                 val merged = if (reset) fresh else _state.value.reports + fresh

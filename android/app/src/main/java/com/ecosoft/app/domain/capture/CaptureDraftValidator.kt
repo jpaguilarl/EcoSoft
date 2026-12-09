@@ -10,8 +10,8 @@ object CaptureDraftValidator {
         if (categoryId == null) "Elige el tipo de residuo" else null
 
     fun validateLocation(latitude: Double?, longitude: Double?): String? = when {
-        latitude == null || longitude == null -> "Necesitamos tu ubicación para priorizar el reporte"
-        !latitude.isFinite() || !longitude.isFinite() -> "La ubicación no es válida"
+        latitude == null || longitude == null -> "Marca en el mapa el lugar del reporte"
+        latitude !in -90.0..90.0 || longitude !in -180.0..180.0 -> "La ubicación no es válida"
         else -> null
     }
 

@@ -77,6 +77,23 @@ object MapMarkerPainter {
             Priority.MEDIUM -> mediumColor
             Priority.LOW -> lowColor
         }
-        return pin(context = context, color = color, label = report.category.name.take(1).uppercase())
+        return dot(context, color)
+    }
+
+    fun dot(context: Context, color: Int): Bitmap {
+        val density = context.resources.displayMetrics.density
+        val key = "dot-$color-$density"
+        return cache.getOrPut(key) {
+            val size = (32 * density).toInt().coerceAtLeast(32)
+            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+            val center = size / 2f
+            paint.color = Color.WHITE
+            canvas.drawCircle(center, center, center * 0.68f, paint)
+            paint.color = color
+            canvas.drawCircle(center, center, center * 0.50f, paint)
+            bitmap
+        }
     }
 }

@@ -107,9 +107,9 @@ fun SuccessScreen(
         Spacer(Modifier.height(EcoSpacing.sm))
         Text(
             text = if (queued) {
-                "Guardamos tu reporte en el dispositivo. Se enviará automáticamente cuando recuperes conexión."
+                "Guardamos tu reporte en el dispositivo. Reintentaremos el envío cuando EcoSoft esté disponible. Puedes revisar el estado en Reportes pendientes."
             } else {
-                "Tu reporte fue recibido con éxito y asignado a la brigada municipal para su pronta atención."
+                "EcoSoft recibió tu reporte. Puedes seguir su estado en Historial."
             },
             style = EcoType.bodyMd,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

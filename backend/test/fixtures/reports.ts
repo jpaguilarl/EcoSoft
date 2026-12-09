@@ -35,6 +35,7 @@ import { buildTestConfig } from './config.js';
 
 export const CITIZEN_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 export const MUNICIPAL_ID = 'c9a1d0f2-9c2b-4f15-8f5a-2b1a3c4d5e6f';
+const ADMIN_ID = '10000000-0000-4000-8000-000000000099';
 export const OTHER_CITIZEN_ID = '1f0a5d3c-2b4e-4a6f-9c8d-7e6f5a4b3c2d';
 
 export class FakeUsersRepository implements UsersRepository {
@@ -454,6 +455,7 @@ export interface ReportsHarness {
   readonly media: FakeMediaService;
   readonly citizenToken: string;
   readonly municipalToken: string;
+  readonly adminToken: string;
   readonly otherCitizenToken: string;
 }
 
@@ -479,6 +481,12 @@ export async function buildReportsHarness(
     displayName: 'Otro',
     role: 'citizen',
   });
+  users.add({
+    id: ADMIN_ID,
+    email: 'admin@ecosoft.local',
+    displayName: 'Administración',
+    role: 'admin',
+  });
 
   const catalog = new FakeCatalogService();
   const uploads = new FakeUploadsService();
@@ -495,10 +503,11 @@ export async function buildReportsHarness(
     reports: { catalog, uploads, reports, zones, media },
   });
 
-  const [citizenToken, municipalToken, otherCitizenToken] = await Promise.all([
+  const [citizenToken, municipalToken, otherCitizenToken, adminToken] = await Promise.all([
     signAccessToken({ userId: CITIZEN_ID, role: 'citizen' }, config.jwtSecret),
     signAccessToken({ userId: MUNICIPAL_ID, role: 'municipal' }, config.jwtSecret),
     signAccessToken({ userId: OTHER_CITIZEN_ID, role: 'citizen' }, config.jwtSecret),
+    signAccessToken({ userId: ADMIN_ID, role: 'admin' }, config.jwtSecret),
   ]);
 
   return {
@@ -512,6 +521,7 @@ export async function buildReportsHarness(
     media,
     citizenToken,
     municipalToken,
+    adminToken,
     otherCitizenToken,
   };
 }

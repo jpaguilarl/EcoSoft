@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.ecosoft.app.core.designsystem.theme.EcoShape
 import com.ecosoft.app.core.designsystem.theme.EcoSpacing
 import com.ecosoft.app.core.designsystem.theme.EcoType
+import com.ecosoft.app.core.designsystem.theme.LocalEcoDarkTheme
 
 /** Pill CTA, 56 dp, primary/onPrimary, optional 20 dp spinner. */
 @Composable
@@ -36,7 +37,11 @@ fun EcoPrimaryButton(
     loading: Boolean = false,
     fullWidth: Boolean = false,
     icon: ImageVector? = null,
+    emphasized: Boolean = false,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val useAccent = emphasized && LocalEcoDarkTheme.current
+    val buttonText = if (useAccent) colors.onTertiary else colors.onPrimary
     Button(
         onClick = onClick,
         modifier = modifier
@@ -45,8 +50,8 @@ fun EcoPrimaryButton(
         enabled = enabled && !loading,
         shape = EcoShape.full,
         colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
+            containerColor = if (useAccent) colors.tertiary else colors.primary,
+            contentColor = buttonText,
             disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
             disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         ),
@@ -57,7 +62,7 @@ fun EcoPrimaryButton(
                 modifier = Modifier
                     .size(20.dp)
                     .semantics { contentDescription = "Cargando" },
-                color = MaterialTheme.colorScheme.onPrimary,
+                color = buttonText,
                 strokeWidth = 2.dp,
             )
             Spacer(Modifier.width(EcoSpacing.sm))
@@ -80,6 +85,8 @@ fun EcoSecondaryButton(
     fullWidth: Boolean = false,
     icon: ImageVector? = null,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val actionColor = if (LocalEcoDarkTheme.current) colors.tertiary else colors.primary
     OutlinedButton(
         onClick = onClick,
         modifier = modifier
@@ -89,7 +96,7 @@ fun EcoSecondaryButton(
         shape = EcoShape.full,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         colors = ButtonDefaults.outlinedButtonColors(
-            contentColor = MaterialTheme.colorScheme.primary,
+            contentColor = actionColor,
             disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         ),
         contentPadding = ButtonDefaults.ContentPadding,
@@ -99,7 +106,7 @@ fun EcoSecondaryButton(
                 modifier = Modifier
                     .size(20.dp)
                     .semantics { contentDescription = "Cargando" },
-                color = MaterialTheme.colorScheme.primary,
+                color = actionColor,
                 strokeWidth = 2.dp,
             )
             Spacer(Modifier.width(EcoSpacing.sm))
@@ -119,11 +126,15 @@ fun EcoTextAction(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    val colors = MaterialTheme.colorScheme
     androidx.compose.material3.TextButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = EcoSpacing.minTouchTarget),
         enabled = enabled,
         shape = EcoShape.default,
+        colors = ButtonDefaults.textButtonColors(
+            contentColor = if (LocalEcoDarkTheme.current) colors.tertiary else colors.primary,
+        ),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

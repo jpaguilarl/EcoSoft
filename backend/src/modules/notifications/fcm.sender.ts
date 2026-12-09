@@ -117,16 +117,8 @@ export function createFirebaseSender(
         const client = await loadMessaging();
         await client.send({
           token: message.token,
-          notification: { title: message.title, body: message.body },
-          data: message.data,
-          android: {
-            priority: 'high',
-            notification: {
-              channelId: message.channelId,
-              clickAction: message.clickAction,
-              ...(message.link === undefined ? {} : { link: message.link }),
-            },
-          },
+          data: { ...message.data, title: message.title, body: message.body },
+          android: { priority: 'high' },
         });
         return { ok: true };
       } catch (error) {

@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 
 /**
  * FCM entry point (D8). Without google-services.json Firebase never
@@ -19,6 +20,9 @@ class EcoMessagingService : FirebaseMessagingService() {
 
     @Inject
     lateinit var pushRegistrar: PushRegistrar
+
+    @Inject
+    lateinit var tokenStore: PushTokenStore
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -33,13 +37,11 @@ class EcoMessagingService : FirebaseMessagingService() {
         if (data.isEmpty()) return
         val title = data["title"] ?: message.notification?.title ?: return
         val body = data["body"] ?: message.notification?.body ?: return
-        ReportNotifications.show(
-            context = this,
-            reportId = data["reportId"],
-            status = data["status"],
-            title = title,
-            body = body,
-        )
+        scope.launch {
+            if (tokenStore.enabled.first()) {
+                ReportNotifications.show(this@EcoMessagingService, data["reportId"], data["status"], title, body)
+            }
+        }
     }
 
     override fun onDestroy() {

@@ -4,98 +4,100 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import com.ecosoft.app.domain.model.ReportStatus
 
 /**
- * Colour tokens from DESIGN.md §Colors. Every literal in the app MUST come from
+ * EcoSoft interface colours for light and dark themes. Every literal in the app MUST come from
  * this file (or the stream extension below, which DESIGN.md authorises as a
  * legal identifier of NTP 900.058:2019).
  */
 
-// region Raw palettes — DESIGN.md YAML, light is canonical.
+// region Light and dark palettes
 
-internal val DarkPrimary = Color(0xFF81C784)
-internal val DarkOnPrimary = Color(0xFF00390D)
-internal val DarkPrimaryContainer = Color(0xFF1B5E20)
-internal val DarkOnPrimaryContainer = Color(0xFFC8E6C9)
-internal val DarkSecondary = Color(0xFF90CAF9)
-internal val DarkOnSecondary = Color(0xFF003258)
-internal val DarkSecondaryContainer = Color(0xFF0D47A1)
-internal val DarkOnSecondaryContainer = Color(0xFFBBDEFB)
-internal val DarkTertiary = Color(0xFFFFB74D)
-internal val DarkOnTertiary = Color(0xFF4E1D00)
-internal val DarkTertiaryContainer = Color(0xFFB23C00)
-internal val DarkOnTertiaryContainer = Color(0xFFFFE0B2)
+internal val DarkPrimary = Color(0xFF2E7D32)
+internal val DarkOnPrimary = Color(0xFFFFFFFF)
+internal val DarkPrimaryContainer = Color(0xFF244C32)
+internal val DarkOnPrimaryContainer = Color(0xFFF1F7F2)
+internal val DarkSecondary = Color(0xFF4CAF50)
+internal val DarkOnSecondary = Color(0xFF0B2D1B)
+internal val DarkSecondaryContainer = Color(0xFF244C32)
+internal val DarkOnSecondaryContainer = Color(0xFFF1F7F2)
+internal val DarkTertiary = Color(0xFF9CCC65)
+internal val DarkOnTertiary = Color(0xFF0B2D1B)
+internal val DarkTertiaryContainer = Color(0xFF244C32)
+internal val DarkOnTertiaryContainer = Color(0xFFF1F7F2)
 internal val DarkError = Color(0xFFEF9A9A)
 internal val DarkOnError = Color(0xFF690005)
 internal val DarkErrorContainer = Color(0xFF93000A)
 internal val DarkOnErrorContainer = Color(0xFFFFCDD2)
-internal val DarkBackground = Color(0xFF0F1510)
-internal val DarkOnBackground = Color(0xFFE1E8E2)
-internal val DarkSurface = Color(0xFF0F1510)
-internal val DarkSurfaceDim = Color(0xFF0F1510)
-internal val DarkSurfaceBright = Color(0xFF343E36)
-internal val DarkSurfaceContainerLowest = Color(0xFF0A0F0B)
-internal val DarkSurfaceContainerLow = Color(0xFF161D17)
-internal val DarkSurfaceContainer = Color(0xFF1B231C)
-internal val DarkSurfaceContainerHigh = Color(0xFF232D25)
-internal val DarkSurfaceContainerHighest = Color(0xFF2C372E)
-internal val DarkOnSurface = Color(0xFFE1E8E2)
-internal val DarkSurfaceVariant = Color(0xFF3F4A41)
-internal val DarkOnSurfaceVariant = Color(0xFFBFCAC0)
-internal val DarkOutline = Color(0xFF89948B)
-internal val DarkOutlineVariant = Color(0xFF3F4A41)
-internal val DarkInverseSurface = Color(0xFFE1E8E2)
-internal val DarkInverseOnSurface = Color(0xFF2C362E)
-internal val DarkInversePrimary = Color(0xFF1B5E20)
-internal val DarkSuccess = Color(0xFF81C784)
-internal val DarkOnSuccess = Color(0xFF00390D)
-internal val DarkSuccessContainer = Color(0xFF1B5E20)
-internal val DarkOnSuccessContainer = Color(0xFFC8E6C9)
-internal val DarkWarning = Color(0xFFFFD54F)
+internal val DarkBackground = Color(0xFF101011)
+internal val DarkOnBackground = Color(0xFFF1F7F2)
+internal val DarkSurface = DarkBackground
+internal val DarkSurfaceDim = DarkBackground
+internal val DarkSurfaceBright = Color(0xFF383D39)
+internal val DarkSurfaceContainerLowest = DarkBackground
+internal val DarkSurfaceContainerLow = Color(0xFF202324)
+internal val DarkSurfaceContainer = Color(0xFF17191A)
+internal val DarkSurfaceContainerHigh = Color(0xFF282D2A)
+internal val DarkSurfaceContainerHighest = Color(0xFF313732)
+internal val DarkOnSurface = Color(0xFFF1F7F2)
+internal val DarkSurfaceVariant = DarkSurfaceContainerHighest
+internal val DarkOnSurfaceVariant = Color(0xFFB8CDBD)
+internal val DarkOutline = Color(0xFF8BAB95)
+internal val DarkOutlineVariant = Color(0xFF49524D)
+internal val DarkInverseSurface = Color(0xFFF1F7F2)
+internal val DarkInverseOnSurface = Color(0xFF26332B)
+internal val DarkInversePrimary = Color(0xFF0B6623)
+internal val DarkSuccess = Color(0xFF4CAF50)
+internal val DarkOnSuccess = Color(0xFF0B2D1B)
+internal val DarkSuccessContainer = Color(0xFF244C32)
+internal val DarkOnSuccessContainer = Color(0xFFD2F0D2)
+internal val DarkWarning = Color(0xFFF4B740)
 internal val DarkOnWarning = Color(0xFF3E2A00)
 internal val DarkWarningContainer = Color(0xFF5C4000)
 internal val DarkOnWarningContainer = Color(0xFFFFF9C4)
 
-internal val LightPrimary = Color(0xFF1B5E20)
+internal val LightPrimary = Color(0xFF0B6623)
 internal val LightOnPrimary = Color(0xFFFFFFFF)
-internal val LightPrimaryContainer = Color(0xFFC8E6C9)
-internal val LightOnPrimaryContainer = Color(0xFF0D3B12)
-internal val LightSecondary = Color(0xFF1565C0)
-internal val LightOnSecondary = Color(0xFFFFFFFF)
-internal val LightSecondaryContainer = Color(0xFFBBDEFB)
-internal val LightOnSecondaryContainer = Color(0xFF0A3871)
-internal val LightTertiary = Color(0xFFE65100)
-internal val LightOnTertiary = Color(0xFFFFFFFF)
-internal val LightTertiaryContainer = Color(0xFFFFE0B2)
-internal val LightOnTertiaryContainer = Color(0xFF5C1900)
+internal val LightPrimaryContainer = Color(0xFFE8F5E9)
+internal val LightOnPrimaryContainer = Color(0xFF0B6623)
+internal val LightSecondary = Color(0xFF4CAF50)
+internal val LightOnSecondary = Color(0xFF172C1D)
+internal val LightSecondaryContainer = Color(0xFFE8F5E9)
+internal val LightOnSecondaryContainer = Color(0xFF26332B)
+internal val LightTertiary = Color(0xFFA4E063)
+internal val LightOnTertiary = Color(0xFF26332B)
+internal val LightTertiaryContainer = Color(0xFFE8F5E9)
+internal val LightOnTertiaryContainer = Color(0xFF26332B)
 internal val LightError = Color(0xFFD32F2F)
 internal val LightOnError = Color(0xFFFFFFFF)
 internal val LightErrorContainer = Color(0xFFFFCDD2)
 internal val LightOnErrorContainer = Color(0xFF7F0000)
-internal val LightBackground = Color(0xFFF6F9F6)
-internal val LightOnBackground = Color(0xFF1A241C)
-internal val LightSurface = Color(0xFFF6F9F6)
-internal val LightSurfaceDim = Color(0xFFDCE5DD)
-internal val LightSurfaceBright = Color(0xFFF6F9F6)
+internal val LightBackground = Color(0xFFFFFFFF)
+internal val LightOnBackground = Color(0xFF26332B)
+internal val LightSurface = Color(0xFFFFFFFF)
+internal val LightSurfaceDim = Color(0xFFDCE7DE)
+internal val LightSurfaceBright = Color(0xFFFFFFFF)
 internal val LightSurfaceContainerLowest = Color(0xFFFFFFFF)
-internal val LightSurfaceContainerLow = Color(0xFFF0F6F1)
-internal val LightSurfaceContainer = Color(0xFFEBF3EC)
-internal val LightSurfaceContainerHigh = Color(0xFFE3EDE4)
-internal val LightSurfaceContainerHighest = Color(0xFFDCE8DD)
-internal val LightOnSurface = Color(0xFF1A241C)
-internal val LightSurfaceVariant = Color(0xFFDCE5DD)
-internal val LightOnSurfaceVariant = Color(0xFF4A574C)
-internal val LightOutline = Color(0xFF728074)
-internal val LightOutlineVariant = Color(0xFFC2CEC3)
-internal val LightInverseSurface = Color(0xFF2C362E)
-internal val LightInverseOnSurface = Color(0xFFEDF4EE)
-internal val LightInversePrimary = Color(0xFF81C784)
+internal val LightSurfaceContainerLow = Color(0xFFFFFFFF)
+internal val LightSurfaceContainer = Color(0xFFF5F9F5)
+internal val LightSurfaceContainerHigh = Color(0xFFF5F9F5)
+internal val LightSurfaceContainerHighest = Color(0xFFE8F5E9)
+internal val LightOnSurface = Color(0xFF26332B)
+internal val LightSurfaceVariant = Color(0xFFE8F5E9)
+internal val LightOnSurfaceVariant = Color(0xFF64746A)
+internal val LightOutline = Color(0xFF64746A)
+internal val LightOutlineVariant = Color(0xFFDCE7DE)
+internal val LightInverseSurface = Color(0xFF26332B)
+internal val LightInverseOnSurface = Color(0xFFF1F7F2)
+internal val LightInversePrimary = Color(0xFFA4E063)
 internal val LightSuccess = Color(0xFF2E7D32)
 internal val LightOnSuccess = Color(0xFFFFFFFF)
-internal val LightSuccessContainer = Color(0xFFC8E6C9)
-internal val LightOnSuccessContainer = Color(0xFF0D3B12)
-internal val LightWarning = Color(0xFFF9A825)
+internal val LightSuccessContainer = Color(0xFFE8F5E9)
+internal val LightOnSuccessContainer = Color(0xFF0B6623)
+internal val LightWarning = Color(0xFFF4B740)
 internal val LightOnWarning = Color(0xFF1A241C)
 internal val LightWarningContainer = Color(0xFFFFF9C4)
 internal val LightOnWarningContainer = Color(0xFF5D4000)
@@ -187,6 +189,26 @@ data class StreamColors(
     val container: Color,
     val onContainer: Color,
 )
+
+private val PendingAmber = Color(0xFFF4B740)
+private val InAttentionBlue = Color(0xFF3984D6)
+private val ResolvedGreen = Color(0xFF4CAF50)
+
+internal val LightReportStatuses = mapOf(
+    ReportStatus.PENDING to StreamColors(PendingAmber, Color(0xFFFFECC6), Color(0xFF594000)),
+    ReportStatus.IN_ATTENTION to StreamColors(InAttentionBlue, Color(0xFFE0EFFF), Color(0xFF173D70)),
+    ReportStatus.RESOLVED to StreamColors(ResolvedGreen, LightPrimaryContainer, LightPrimary),
+)
+
+internal val DarkReportStatuses = mapOf(
+    ReportStatus.PENDING to StreamColors(PendingAmber, Color(0xFF4D381A), Color(0xFFFFD98D)),
+    ReportStatus.IN_ATTENTION to StreamColors(InAttentionBlue, Color(0xFF1C3F62), Color(0xFFCBE3FF)),
+    ReportStatus.RESOLVED to StreamColors(ResolvedGreen, DarkPrimaryContainer, Color(0xFFC9EFCC)),
+)
+
+@Composable
+internal fun reportStatusColors(status: ReportStatus): StreamColors =
+    (if (LocalEcoDarkTheme.current) DarkReportStatuses else LightReportStatuses).getValue(status)
 
 /**
  * Design-system extensions not expressible in Material 3: success, warning and

@@ -8,14 +8,7 @@ dotenv.config({ quiet: true });
 
 const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent'] as const;
 
-const REQUIRED_VARIABLES = [
-  'DATABASE_URL',
-  'JWT_SECRET',
-  'S3_ENDPOINT',
-  'S3_ACCESS_KEY',
-  'S3_SECRET_KEY',
-  'S3_BUCKET',
-] as const;
+const S3_VARIABLES = ['S3_ENDPOINT', 'S3_ACCESS_KEY', 'S3_SECRET_KEY', 'S3_BUCKET'] as const;
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -28,11 +21,12 @@ const envSchema = z.object({
       'DATABASE_URL must be a postgres:// or postgresql:// URL',
     ),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters long'),
-  S3_ENDPOINT: z.url('S3_ENDPOINT must be a valid URL'),
+  STORAGE_BACKEND: z.enum(['s3', 'postgres']).default('s3'),
+  S3_ENDPOINT: z.url('S3_ENDPOINT must be a valid URL').optional(),
   S3_REGION: z.string().min(1).default('us-east-1'),
-  S3_ACCESS_KEY: z.string().min(1, 'S3_ACCESS_KEY is required'),
-  S3_SECRET_KEY: z.string().min(1, 'S3_SECRET_KEY is required'),
-  S3_BUCKET: z.string().min(1, 'S3_BUCKET is required'),
+  S3_ACCESS_KEY: z.string().optional(),
+  S3_SECRET_KEY: z.string().optional(),
+  S3_BUCKET: z.string().optional(),
   PUBLIC_BASE_URL: z.url('PUBLIC_BASE_URL must be a valid URL').default('http://localhost:3000'),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
@@ -71,6 +65,7 @@ export interface AppConfig {
   readonly databaseUrl: string;
   readonly jwtSecret: string;
   readonly s3: S3Config;
+  readonly storageBackend?: 's3' | 'postgres';
   readonly publicBaseUrl: string;
   readonly logLevel: LogLevel;
   readonly corsOrigins: readonly string[];
@@ -100,7 +95,11 @@ export type EnvSource = Record<string, string | undefined>;
  * included in the message.
  */
 export function parseConfig(env: EnvSource = process.env): AppConfig {
-  const missing = REQUIRED_VARIABLES.filter((key) => (env[key] ?? '').trim() === '');
+  const required =
+    env.STORAGE_BACKEND === 'postgres'
+      ? ['DATABASE_URL', 'JWT_SECRET']
+      : ['DATABASE_URL', 'JWT_SECRET', ...S3_VARIABLES];
+  const missing = required.filter((key) => (env[key] ?? '').trim() === '');
   if (missing.length > 0) {
     throw new Error(
       [
@@ -111,7 +110,11 @@ export function parseConfig(env: EnvSource = process.env): AppConfig {
     );
   }
 
-  const parsed = envSchema.safeParse(env);
+  const parsed = envSchema.safeParse({
+    ...env,
+    PUBLIC_BASE_URL: env.PUBLIC_BASE_URL || env.RENDER_EXTERNAL_URL || undefined,
+    S3_ENDPOINT: env.S3_ENDPOINT || undefined,
+  });
   if (!parsed.success) {
     const details = parsed.error.issues
       .map((issue) => {
@@ -130,12 +133,13 @@ export function parseConfig(env: EnvSource = process.env): AppConfig {
     port: values.PORT,
     databaseUrl: values.DATABASE_URL,
     jwtSecret: values.JWT_SECRET,
+    storageBackend: values.STORAGE_BACKEND,
     s3: {
-      endpoint: values.S3_ENDPOINT,
+      endpoint: values.S3_ENDPOINT ?? '',
       region: values.S3_REGION,
-      accessKey: values.S3_ACCESS_KEY,
-      secretKey: values.S3_SECRET_KEY,
-      bucket: values.S3_BUCKET,
+      accessKey: values.S3_ACCESS_KEY ?? '',
+      secretKey: values.S3_SECRET_KEY ?? '',
+      bucket: values.S3_BUCKET ?? '',
     },
     publicBaseUrl: values.PUBLIC_BASE_URL.replace(/\/+$/, ''),
     logLevel: values.LOG_LEVEL,

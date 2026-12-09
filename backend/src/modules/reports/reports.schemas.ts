@@ -439,7 +439,7 @@ registry.registerPath({
   tags: ['reports'],
   summary: 'List/map reports',
   description:
-    'Filters: `bbox=minLng,minLat,maxLng,maxLat` (max 500 results), `priority`, `status`, `categoryId`, `stream`, `from`, `to`, `mine`, `sort=recent|priority`, `page`, `pageSize` (≤100). Summaries exclude citizen identity and include `distanceToNearestZoneM`.',
+    'Filters: `bbox=minLng,minLat,maxLng,maxLat` (max 500 results), `priority`, `status`, `categoryId`, `stream`, `from`, `to`, `zoneId`, `mine`, `sort=recent|priority`, `page`, `pageSize` (≤100). Summaries exclude citizen identity and include `distanceToNearestZoneM`.',
   security: [{ bearerAuth: [] }],
   request: {
     query: z.object({
@@ -452,6 +452,7 @@ registry.registerPath({
         .optional(),
       from: z.string().optional(),
       to: z.string().optional(),
+      zoneId: z.uuid().optional(),
       mine: z.string().optional(),
       sort: z.enum(['recent', 'priority']).optional(),
       page: z.coerce.number().int().min(1).optional(),
@@ -475,7 +476,7 @@ registry.registerPath({
   tags: ['reports'],
   summary: 'Prioritized municipal inbox (D7)',
   description:
-    'Entity-only inbox ordered by `priority_score DESC, captured_at DESC`. Defaults to pendiente + en_atencion from the last 90 days. Filters combine with AND; `zoneId` includes reports within the zone radius + 500 m. Never exposes citizen identity.',
+    'Entity inbox ordered by `priority_score DESC, captured_at DESC`. Defaults to pendiente + en_atencion from the last 90 days. Filters combine with AND; `zoneId` includes reports within the zone radius plus the configured influence distance (300 m by default). Excludes citizen identity.',
   security: [{ bearerAuth: [] }],
   request: {
     query: z.object({
@@ -613,9 +614,9 @@ registry.registerPath({
   method: 'post',
   path: '/v1/zones',
   tags: ['zones'],
-  summary: 'Create a sensitive zone (municipal)',
+  summary: 'Create a sensitive zone (administrator)',
   description:
-    'The weight is derived from the type by the server. Creation enqueues a `zone_recompute` job; the worker recomputes active reports within 500 m of the zone edge (priority rises within the 2 s poll interval).',
+    'The weight is derived from the type by the server. Creation enqueues a `zone_recompute` job for active reports within the configured influence distance (300 m by default) of the zone edge.',
   security: [{ bearerAuth: [] }],
   request: { body: jsonBody(CreateZoneRequestSchema) },
   responses: {
@@ -634,7 +635,7 @@ registry.registerPath({
   method: 'patch',
   path: '/v1/zones/{id}',
   tags: ['zones'],
-  summary: 'Update a sensitive zone (municipal)',
+  summary: 'Update a sensitive zone (administrator)',
   description:
     'Accepts name, type, center and radius. Geometry or type changes enqueue `zone_recompute`.',
   security: [{ bearerAuth: [] }],
@@ -659,7 +660,7 @@ registry.registerPath({
   method: 'delete',
   path: '/v1/zones/{id}',
   tags: ['zones'],
-  summary: 'Soft-delete a sensitive zone (municipal)',
+  summary: 'Soft-delete a sensitive zone (administrator)',
   description: 'Sets `isActive=false` and enqueues a recomputation so affected priorities drop.',
   security: [{ bearerAuth: [] }],
   request: { params: z.object({ id: z.uuid() }) },

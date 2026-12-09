@@ -26,8 +26,24 @@ interface DraftReportDao {
     @Query("SELECT * FROM draft_reports WHERE status IN (:statuses) ORDER BY capturedAtEpochMs ASC")
     suspend fun listWithStatuses(statuses: List<String>): List<DraftReportEntity>
 
-    @Query("SELECT * FROM draft_reports WHERE status IN (:statuses) AND (nextAttemptAtEpochMs IS NULL OR nextAttemptAtEpochMs <= :now) ORDER BY capturedAtEpochMs ASC LIMIT :limit")
-    suspend fun dueForSync(statuses: List<String>, now: Long, limit: Int): List<DraftReportEntity>
+    @Query("""
+        SELECT * FROM draft_reports
+        WHERE attempts < :maxAttempts AND (
+            (status IN ('QUEUED','RETRYABLE') AND (status = 'QUEUED' OR COALESCE(lastErrorCode, '') != 'AUTH_REQUIRED')
+                AND (nextAttemptAtEpochMs IS NULL OR nextAttemptAtEpochMs <= :now))
+            OR (status = 'SYNCING' AND updatedAtEpochMs <= :staleBefore)
+        )
+        ORDER BY capturedAtEpochMs ASC LIMIT :limit
+    """)
+    suspend fun dueForSync(now: Long, staleBefore: Long, limit: Int, maxAttempts: Int): List<DraftReportEntity>
+
+    @Query("""
+        SELECT EXISTS(SELECT 1 FROM draft_reports WHERE attempts < :maxAttempts AND (
+            status IN ('QUEUED', 'SYNCING') OR
+            (status = 'RETRYABLE' AND COALESCE(lastErrorCode, '') != 'AUTH_REQUIRED')
+        ))
+    """)
+    suspend fun hasRetryableWork(maxAttempts: Int): Boolean
 
     @Query("SELECT COUNT(*) FROM draft_reports WHERE status IN (:statuses)")
     fun observeCount(statuses: List<String>): Flow<Int>

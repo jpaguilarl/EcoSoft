@@ -4,7 +4,9 @@ package com.ecosoft.app.core.navigation
 object Destinations {
     const val SPLASH = "splash"
 
+    const val WELCOME = "auth/welcome"
     const val LOGIN = "auth/login"
+    const val RECOVERY = "auth/recovery"
     const val REGISTER = "auth/register"
     const val PRIVACY = "auth/privacy"
 
@@ -21,6 +23,8 @@ object Destinations {
     const val ZONES = "municipal/zones"
 
     const val MY_REPORTS = "reports/mine"
+    const val REWARDS = "citizen/rewards"
+    const val MUNICIPAL_REWARDS = "municipal/rewards"
     const val PENDING = "reports/pending"
     const val CATEGORIES = "categories"
     const val NOTIFICATIONS = "notifications"
@@ -52,5 +56,5 @@ object Destinations {
 
     const val DEEP_LINK_REPORT = "ecosoft://reports/{reportId}"
 
-    val AUTH_ROUTES = setOf(LOGIN, REGISTER, PRIVACY)
+    val AUTH_ROUTES = setOf(WELCOME, LOGIN, RECOVERY, REGISTER, PRIVACY)
 }

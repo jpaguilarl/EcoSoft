@@ -29,7 +29,7 @@ class ReportSyncWorker @AssistedInject constructor(
             limit = MAX_PER_RUN,
             maxAttempts = SyncReportUseCase.MAX_ATTEMPTS,
         )
-        if (due.isEmpty()) return Result.success()
+        if (due.isEmpty()) return nextResult()
 
         val notifications = SyncNotifications(applicationContext)
         val totalBytes = due.sumOf { draft ->
@@ -53,8 +53,11 @@ class ReportSyncWorker @AssistedInject constructor(
         } finally {
             notifications.cancel()
         }
-        return if (retryable) Result.retry() else Result.success()
+        return if (retryable) Result.retry() else nextResult()
     }
+
+    private suspend fun nextResult(): Result =
+        if (drafts.hasRetryableWork(SyncReportUseCase.MAX_ATTEMPTS)) Result.retry() else Result.success()
 
     private companion object {
         const val MAX_PER_RUN = 10

@@ -55,13 +55,15 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Home (D5-T8): greeting, capture CTA, last 3 reports and category chips. */
+/** Home with a map preview, capture action, recent reports, and categories. */
 @Composable
 fun HomeScreen(
     selectedRoute: String?,
     onSelect: (String) -> Unit,
     onStartCapture: () -> Unit,
     onContinueDraft: (String) -> Unit,
+    onOpenMap: () -> Unit,
+    onOpenHistory: () -> Unit,
     onOpenReport: (String) -> Unit,
     onOpenCategories: () -> Unit,
     onOpenPending: () -> Unit,
@@ -74,85 +76,45 @@ fun HomeScreen(
     androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.refreshUnread() }
 
     EcoShell(
-        title = "Inicio",
+        title = "EcoSoft",
         destinations = CitizenDestinations,
         selectedRoute = selectedRoute,
         onSelect = onSelect,
+        showBrand = true,
+        actions = {
+            IconButton(onClick = onOpenNotifications) {
+                BadgedBox(badge = {
+                    if (state.unreadCount > 0) {
+                        Badge { Text(text = state.unreadCount.toString()) }
+                    }
+                }) {
+                    Icon(
+                        imageVector = EcoIcons.Notifications,
+                        contentDescription = "Notificaciones",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(MaterialTheme.colorScheme.surfaceContainer)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = EcoSpacing.page)
-                .padding(bottom = EcoSpacing.lg),
+                .padding(top = EcoSpacing.sm, bottom = EcoSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(EcoSpacing.md),
         ) {
             com.ecosoft.app.ui.pending.OfflineBanner(onSee = onOpenPending)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = state.user?.let { "Hola, ${it.displayName}" } ?: "Hola",
-                    style = EcoType.headlineLg,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = onOpenNotifications) {
-                    BadgedBox(badge = {
-                        if (state.unreadCount > 0) {
-                            Badge { Text(text = state.unreadCount.toString()) }
-                        }
-                    }) {
-                        Icon(
-                            imageVector = EcoIcons.Notifications,
-                            contentDescription = "Notificaciones",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-            }
-            Text(
-                text = "Tu reporte ayuda a mantener la ciudad limpia.",
-                style = EcoType.bodyMd,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            HomeMapPreview(state.recent, onOpenMap = onOpenMap)
+            EcoPrimaryButton(
+                text = "Reportar incidencia",
+                onClick = onStartCapture,
+                fullWidth = true,
+                icon = EcoIcons.Photo,
+                emphasized = true,
             )
-
-            // Capture CTA card
-            EcoCard(modifier = Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                EcoIcons.Photo,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(26.dp),
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(EcoSpacing.md))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = "Reporta un punto de acumulación",
-                            style = EcoType.titleMd,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = "Toma una foto y nosotros te ayudamos a clasificarlo.",
-                            style = EcoType.bodySm,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(EcoSpacing.md))
-                EcoPrimaryButton(
-                    text = "Reportar ahora",
-                    onClick = onStartCapture,
-                    fullWidth = true,
-                )
-            }
 
             state.pendingDraft?.let { draft ->
                 EcoCard(
@@ -184,7 +146,7 @@ fun HomeScreen(
                 )
                 com.ecosoft.app.core.designsystem.component.EcoTextAction(
                     text = "Ver todas",
-                    onClick = { onOpenReport("mine") },
+                    onClick = onOpenHistory,
                 )
             }
             when {

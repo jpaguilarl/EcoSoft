@@ -287,6 +287,10 @@ async function registerUser(
       email: overrides.email ?? 'ana@example.com',
       password: overrides.password ?? 'unaClaveLarga1',
       displayName: overrides.displayName ?? 'Ana',
+      firstName: 'Ana',
+      lastName: 'García',
+      birthDate: '2000-01-01',
+      acceptedTerms: true,
       acceptedPrivacy: true,
     })
     .expect(201);
@@ -399,7 +403,7 @@ describe('GET /v1/me', () => {
       .expect(200);
     expect(response.body).toMatchObject({
       email: 'me@example.com',
-      displayName: 'Mee',
+      displayName: 'Ana García',
       role: 'citizen',
     });
     expect(response.body.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
@@ -555,7 +559,16 @@ describe('response and log hygiene', () => {
     await request(app).get('/v1/me').set('Authorization', 'Bearer forged-jwt-value').expect(401);
     await request(app)
       .post('/v1/auth/register')
-      .send({ email: 'y@example.com', password, displayName: 'Yyy', acceptedPrivacy: true })
+      .send({
+        email: 'y@example.com',
+        password,
+        displayName: 'Yyy',
+        firstName: 'Ana',
+        lastName: 'García',
+        birthDate: '2000-01-01',
+        acceptedTerms: true,
+        acceptedPrivacy: true,
+      })
       .expect(201);
 
     const output = lines.join('\n');
@@ -571,6 +584,26 @@ describe('response and log hygiene', () => {
 // ---------------------------------------------------------------------------
 
 describe('POST /v1/auth/register', () => {
+  it('requires the stated minimum age and both acceptances', async () => {
+    const harness = buildHarness();
+    const registration = {
+      email: 'age-check@example.com',
+      password: 'unaClaveLarga1',
+      displayName: 'Ana García',
+      firstName: 'Ana',
+      lastName: 'García',
+      birthDate: '2099-01-01',
+      acceptedTerms: true,
+      acceptedPrivacy: true,
+    };
+    const age = await request(harness.app).post('/v1/auth/register').send(registration).expect(422);
+    expect(age.body.errors).toContainEqual(expect.objectContaining({ path: 'birthDate' }));
+    const terms = await request(harness.app)
+      .post('/v1/auth/register')
+      .send({ ...registration, birthDate: '2000-01-01', acceptedTerms: false })
+      .expect(422);
+    expect(terms.body.errors).toContainEqual(expect.objectContaining({ path: 'acceptedTerms' }));
+  });
   it('creates a citizen account and returns the full session', async () => {
     const harness = buildHarness();
     const response = await request(harness.app)
@@ -579,13 +612,17 @@ describe('POST /v1/auth/register', () => {
         email: 'Ana@Example.com',
         password: 'unaClaveLarga1',
         displayName: 'Ana',
+        firstName: 'Ana',
+        lastName: 'García',
+        birthDate: '2000-01-01',
+        acceptedTerms: true,
         acceptedPrivacy: true,
       })
       .expect(201);
 
     expect(response.body).toMatchObject({
       expiresIn: 900,
-      user: { email: 'ana@example.com', displayName: 'Ana', role: 'citizen' },
+      user: { email: 'ana@example.com', displayName: 'Ana García', role: 'citizen' },
     });
     expect(typeof response.body.accessToken).toBe('string');
     expect(typeof response.body.refreshToken).toBe('string');
@@ -607,6 +644,10 @@ describe('POST /v1/auth/register', () => {
         email: 'ANA@EXAMPLE.COM',
         password: 'unaClaveLarga1',
         displayName: 'Ana Dos',
+        firstName: 'Ana',
+        lastName: 'García',
+        birthDate: '2000-01-01',
+        acceptedTerms: true,
         acceptedPrivacy: true,
       })
       .expect(409);
@@ -621,6 +662,10 @@ describe('POST /v1/auth/register', () => {
         email: 'weak@example.com',
         password: 'short1',
         displayName: 'Weak',
+        firstName: 'Ana',
+        lastName: 'García',
+        birthDate: '2000-01-01',
+        acceptedTerms: true,
         acceptedPrivacy: true,
       })
       .expect(422);
@@ -638,6 +683,10 @@ describe('POST /v1/auth/register', () => {
         email: 'common@example.com',
         password: 'Password123',
         displayName: 'Common',
+        firstName: 'Ana',
+        lastName: 'García',
+        birthDate: '2000-01-01',
+        acceptedTerms: true,
         acceptedPrivacy: true,
       })
       .expect(422);
@@ -656,6 +705,10 @@ describe('POST /v1/auth/register', () => {
         email: 'noconsent@example.com',
         password: 'unaClaveLarga1',
         displayName: 'No',
+        firstName: 'Ana',
+        lastName: 'García',
+        birthDate: '2000-01-01',
+        acceptedTerms: true,
         acceptedPrivacy: false,
       })
       .expect(422);
@@ -672,6 +725,10 @@ describe('POST /v1/auth/register', () => {
         email: 'strict@example.com',
         password: 'unaClaveLarga1',
         displayName: 'Strict',
+        firstName: 'Ana',
+        lastName: 'García',
+        birthDate: '2000-01-01',
+        acceptedTerms: true,
         acceptedPrivacy: true,
         role: 'municipal',
       })
@@ -761,6 +818,25 @@ describe('POST /v1/auth/login', () => {
 // ---------------------------------------------------------------------------
 // Google
 // ---------------------------------------------------------------------------
+
+describe('GET /v1/auth/providers', () => {
+  it('discloses the public web client ID without requiring a session', async () => {
+    const { app } = buildHarness({ config: { googleWebClientId: 'public-web-client' } });
+    const response = await request(app).get('/v1/auth/providers').expect(200);
+    expect(response.body).toEqual({ googleWebClientId: 'public-web-client' });
+  });
+});
+
+describe('Rewards authorization', () => {
+  it('rejects access to municipal canjes by a citizen', async () => {
+    const harness = buildHarness();
+    const { accessToken } = await registerUser(harness);
+    await request(harness.app)
+      .get('/v1/municipal/rewards/redemptions')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(403);
+  });
+});
 
 describe('POST /v1/auth/google', () => {
   const profiles = new Map<string, GoogleProfile>([

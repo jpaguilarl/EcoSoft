@@ -10,11 +10,18 @@ import com.ecosoft.app.core.session.SessionManager
 import com.ecosoft.app.domain.model.User
 import com.ecosoft.app.domain.repository.NotificationsRepository
 import com.ecosoft.app.domain.usecase.LogoutUseCase
+import com.ecosoft.app.domain.repository.ReportsQueryRepository
+import com.ecosoft.app.domain.model.ReportStatus
+import com.ecosoft.app.domain.model.UserRole
+import com.ecosoft.app.core.network.RewardsApi
+import com.ecosoft.app.data.push.PushRegistrar
+import com.ecosoft.app.data.push.PushTokenStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
 
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
@@ -22,9 +29,35 @@ class ProfileViewModel @Inject constructor(
     private val logoutUseCase: LogoutUseCase,
     private val authRepository: AuthRepository,
     notificationsRepository: NotificationsRepository,
+    private val reports: ReportsQueryRepository,
+    private val rewards: RewardsApi,
+    private val pushRegistrar: PushRegistrar,
+    pushTokenStore: PushTokenStore,
 ) : ViewModel() {
 
     val user: StateFlow<User?> = sessionManager.currentUser
+    val pushEnabled = pushTokenStore.enabled.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+    data class Impact(val sent: Int, val resolved: Int, val points: Int?)
+    private val _impact = MutableStateFlow<Impact?>(null)
+    val impact = _impact.asStateFlow()
+
+    fun refreshImpact() {
+        val owner = user.value?.takeIf { it.role == UserRole.CITIZEN } ?: return
+        viewModelScope.launch {
+            val sent = async { runCatching { reports.myReports(1, 1).total }.getOrNull() }
+            val resolved = async { runCatching { reports.myReports(1, 1, ReportStatus.RESOLVED).total }.getOrNull() }
+            val points = async { runCatching { rewards.wallet().body()?.balance }.getOrNull() }
+            val total = sent.await()
+            val closed = resolved.await()
+            if (user.value?.id == owner.id && total != null && closed != null) {
+                _impact.value = Impact(total, closed, points.await())
+            }
+        }
+    }
+
+    fun setPushEnabled(value: Boolean) {
+        viewModelScope.launch { pushRegistrar.setEnabled(value) }
+    }
 
     /** D8: unread badge for the Notificaciones row (silent when offline). */
     val unreadCount: StateFlow<Int> = kotlinx.coroutines.flow.flow {

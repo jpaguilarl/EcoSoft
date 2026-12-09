@@ -44,16 +44,19 @@ fun EcoAsyncImage(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
+    authenticated: Boolean = true,
 ) {
     val context = LocalContext.current.applicationContext
     val client = androidx.compose.runtime.remember(context) {
         EntryPointAccessors.fromApplication(context, HttpClientEntryPoint::class.java).okHttpClient()
     }
-    val bitmap by produceState<Bitmap?>(initialValue = null, key1 = model) {
+    val bitmap by produceState<Bitmap?>(initialValue = null, key1 = model, key2 = authenticated) {
         if (model.isNullOrBlank()) return@produceState
         value = withContext(Dispatchers.IO) {
             runCatching {
-                client.newCall(Request.Builder().url(model).build()).execute().use { response ->
+                val builder = Request.Builder().url(model)
+                if (!authenticated) builder.header(com.ecosoft.app.core.network.HEADER_SKIP_AUTH, "1")
+                client.newCall(builder.build()).execute().use { response ->
                     if (!response.isSuccessful) return@use null
                     response.body?.byteStream()?.use { BitmapFactory.decodeStream(it) }
                 }

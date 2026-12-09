@@ -102,6 +102,10 @@ object AppModule {
     fun provideAuthApi(retrofit: Retrofit): AuthApi = retrofit.create(AuthApi::class.java)
 
     @Provides
+    fun provideRewardsApi(retrofit: Retrofit): com.ecosoft.app.core.network.RewardsApi =
+        retrofit.create(com.ecosoft.app.core.network.RewardsApi::class.java)
+
+    @Provides
     @Singleton
     fun provideAuthRepository(impl: AuthRepositoryImpl): AuthRepository = impl
 }

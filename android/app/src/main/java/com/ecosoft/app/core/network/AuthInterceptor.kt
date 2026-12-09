@@ -8,6 +8,7 @@ import okhttp3.Response
 
 /** Header that marks a request as auth-internal (never retried, never enriched). */
 const val HEADER_SKIP_AUTH = "X-EcoSkip-Auth"
+internal data class AuthRequestOwner(val id: String)
 
 /** Adds `Authorization: Bearer` when an access token is in memory. */
 @Singleton
@@ -16,12 +17,11 @@ class AuthInterceptor @Inject constructor(
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        val token = sessionManager.accessTokenOrNull
-        val authorized = if (token != null && request.header(HEADER_SKIP_AUTH) == null) {
-            request.newBuilder().header("Authorization", "Bearer $token").build()
-        } else {
-            request
-        }
-        return chain.proceed(authorized)
+        if (request.header(HEADER_SKIP_AUTH) != null) return chain.proceed(request)
+        val (owner, token) = sessionManager.requestCredentials()
+        val authorized = request.newBuilder()
+        owner?.let { authorized.tag(AuthRequestOwner::class.java, AuthRequestOwner(it)) }
+        token?.let { authorized.header("Authorization", "Bearer $it") }
+        return chain.proceed(authorized.build())
     }
 }

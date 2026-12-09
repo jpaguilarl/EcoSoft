@@ -8,7 +8,7 @@ import { query } from '../../db/pool.js';
  * value (`admin`) exists in the schema but D2 never provisions it; only
  * `citizen`/`municipal` are used by application code.
  */
-export type UserRole = 'citizen' | 'municipal';
+export type UserRole = 'citizen' | 'municipal' | 'admin';
 
 /** Full row as stored in PostgreSQL, mapped to camelCase. */
 export interface UserRow {

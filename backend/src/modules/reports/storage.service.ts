@@ -9,10 +9,11 @@ import {
   type S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import type { AppConfig } from '../../config/env.js';
+import { loadConfig, type AppConfig } from '../../config/env.js';
 import { getBucketName, getS3Client } from '../../db/s3.js';
 import { AppError } from '../../lib/http-error.js';
 import { extensionForContentType, type UploadContentType } from './media-key.js';
+import { PgReportStorage } from './postgres-storage.js';
 
 /** Presigned upload TTL mandated by the contract (5 minutes). */
 export const UPLOAD_URL_TTL_SECONDS = 300;
@@ -195,6 +196,10 @@ export class S3StorageService implements StorageService {
 }
 
 /** Default storage bound to the validated configuration. */
-export function createStorageService(_config?: Pick<AppConfig, 's3'>): StorageService {
-  return new S3StorageService();
+export function createStorageService(
+  config: Pick<AppConfig, 'storageBackend' | 'publicBaseUrl'> = loadConfig(),
+): StorageService {
+  return config.storageBackend === 'postgres'
+    ? new PgReportStorage(config.publicBaseUrl)
+    : new S3StorageService();
 }

@@ -19,6 +19,7 @@ import type { ComponentCheck } from './lib/health.js';
 import { createLogger, type Logger } from './lib/logger.js';
 import { requestIdMiddleware } from './lib/request-id.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { createRecoveryRouter } from './modules/auth/recovery.routes.js';
 import type { GoogleIdTokenVerifier } from './modules/auth/google.js';
 import { JoseGoogleIdTokenVerifier } from './modules/auth/google.js';
 import type { RateLimiter } from './modules/auth/rate-limit.js';
@@ -35,6 +36,9 @@ import {
   type NotificationsRouterDeps,
 } from './modules/notifications/notifications.routes.js';
 import type { NotificationsRepository } from './modules/notifications/notifications.repository.js';
+import { createRewardsRouter } from './modules/rewards/rewards.routes.js';
+import { createAssistantRouter } from './modules/reports/assistant.routes.js';
+import { checkPgStorage, createPgUploadRouter } from './modules/reports/postgres-storage.js';
 
 export interface AuthDependencies {
   /** User repository. Defaults to the PostgreSQL implementation. */
@@ -150,7 +154,8 @@ export function createApp(deps: AppDependencies = {}): Express {
   const config = deps.config ?? loadConfig();
   const logger = deps.logger ?? createLogger(config);
   const checkDatabaseProbe = deps.checkDatabase ?? checkDatabase;
-  const checkStorageProbe = deps.checkStorage ?? checkStorage;
+  const checkStorageProbe =
+    deps.checkStorage ?? (config.storageBackend === 'postgres' ? checkPgStorage : checkStorage);
 
   const app = express();
   app.disable('x-powered-by');
@@ -191,6 +196,7 @@ export function createApp(deps: AppDependencies = {}): Express {
   app.use(helmet(buildHelmetOptions(config)));
   app.use(cors(buildCorsOptions(config)));
   app.use(express.json({ limit: JSON_BODY_LIMIT, strict: true }));
+  if (config.storageBackend === 'postgres') app.use('/v1', createPgUploadRouter());
 
   app.use(
     createHealthRouter({ checkDatabase: checkDatabaseProbe, checkStorage: checkStorageProbe }),
@@ -204,8 +210,11 @@ export function createApp(deps: AppDependencies = {}): Express {
   const scalarBundle = resolveScalarBundle();
   app.get('/docs/assets/scalar.js', (_req: Request, res: Response, next: NextFunction) => {
     res.sendFile(
-      scalarBundle,
-      { headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } },
+      path.basename(scalarBundle),
+      {
+        root: path.dirname(scalarBundle),
+        headers: { 'Cache-Control': 'public, max-age=31536000, immutable' },
+      },
       (error) => {
         if (error) next(error);
       },
@@ -236,6 +245,7 @@ export function createApp(deps: AppDependencies = {}): Express {
       googleWebClientId: config.googleWebClientId,
     });
   app.use('/v1', authRouter);
+  app.use('/v1', createRecoveryRouter(logger));
 
   // D3 reports/catalog/zones/media. `createReportsModule` is side-effect free:
   // it never starts the priority worker (that belongs to server.ts).
@@ -260,6 +270,8 @@ export function createApp(deps: AppDependencies = {}): Express {
       : { repository: deps.notifications.repository }),
   };
   app.use('/v1', deps.notifications?.router ?? createNotificationsRouter(notifications));
+  app.use('/v1', createRewardsRouter({ users, jwtSecret: config.jwtSecret }));
+  app.use('/v1', createAssistantRouter({ users, jwtSecret: config.jwtSecret }, logger));
 
   if (deps.extraRoutes !== undefined) {
     app.use(deps.extraRoutes);

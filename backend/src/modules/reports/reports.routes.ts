@@ -150,7 +150,7 @@ function viewerOf(req: Request): ReportViewer {
   if (user === undefined) {
     throw new AppError('UNAUTHORIZED', 'Missing bearer token.');
   }
-  return { userId: user.id, isMunicipal: user.role === 'municipal' };
+  return { userId: user.id, isMunicipal: user.role !== 'citizen' };
 }
 
 function actorId(req: Request): string {
@@ -320,6 +320,9 @@ export function createReportsRouter(deps: ReportsRouterDeps): Router {
         ...(query.from === undefined ? {} : { from: query.from }),
         ...(query.to === undefined ? {} : { to: query.to }),
         mine,
+        ...(query.zoneId === undefined
+          ? {}
+          : { zoneId: query.zoneId, zoneInfluenceM: deps.config.priority.zoneInfluenceM }),
         sort: query.sort,
         page: query.page,
         pageSize: query.pageSize,
@@ -390,7 +393,7 @@ export function createReportsRouter(deps: ReportsRouterDeps): Router {
     );
   });
 
-  router.post('/zones', ...municipal, async (req, res) => {
+  router.post('/zones', requireAuth, requireRole('admin'), async (req, res) => {
     const startedAt = Date.now();
     if (typeof req.body === 'object' && req.body !== null && 'weight' in req.body) {
       deps.logger.warn(
@@ -410,7 +413,7 @@ export function createReportsRouter(deps: ReportsRouterDeps): Router {
     res.status(201).json(zone);
   });
 
-  router.patch('/zones/:id', ...municipal, async (req, res) => {
+  router.patch('/zones/:id', requireAuth, requireRole('admin'), async (req, res) => {
     const startedAt = Date.now();
     const id = idParam(req);
     const body = parseRequest(UpdateZoneRequestSchema, req.body);
@@ -434,7 +437,7 @@ export function createReportsRouter(deps: ReportsRouterDeps): Router {
     res.status(200).json(zone);
   });
 
-  router.delete('/zones/:id', ...municipal, async (req, res) => {
+  router.delete('/zones/:id', requireAuth, requireRole('admin'), async (req, res) => {
     const startedAt = Date.now();
     const id = idParam(req);
     const zone = await deps.zones.remove(id);

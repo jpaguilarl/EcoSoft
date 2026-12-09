@@ -71,7 +71,7 @@ export function createRequireAuth(deps: RequireAuthDeps): RequestHandler {
         throw new AppError('ACCOUNT_DISABLED', 'This account has been deactivated.');
       }
 
-      req.auth = { userId: payload.userId, role: payload.role, jti: payload.jti };
+      req.auth = { userId: payload.userId, role: user.role, jti: payload.jti };
       req.authUser = user;
       next();
     } catch (error) {
@@ -88,7 +88,7 @@ export function requireRole(role: UserRole): RequestHandler {
       next(new AppError('UNAUTHORIZED', MISSING_TOKEN_DETAIL));
       return;
     }
-    if (user.role !== role) {
+    if (user.role !== role && !(role === 'municipal' && user.role === 'admin')) {
       next(new AppError('FORBIDDEN', 'You do not have permission to perform this action.'));
       return;
     }

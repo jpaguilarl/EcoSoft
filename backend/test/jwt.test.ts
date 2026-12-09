@@ -129,7 +129,7 @@ describe('issuer and audience enforcement', () => {
   it('rejects a payload with an unexpected role value', async () => {
     const token = await signWith({
       sub: 'u-1',
-      role: 'admin',
+      role: 'unknown',
       jti: 'j-1',
       iss: JWT_ISSUER,
       aud: JWT_AUDIENCE,

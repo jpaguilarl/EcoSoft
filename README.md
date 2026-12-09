@@ -94,29 +94,37 @@ curl http://localhost:3000/openapi.json | head
 # Abre http://localhost:3000/docs
 ```
 
-Credenciales sembradas (funcionan con el login real de D2):
+Cuentas locales de prueba
 
-| Usuario | Contraseña | Rol |
+| Usuario | Variable en backend/.env | Rol |
 |---|---|---|
-| `test@ecosoft.local` | `EcoSoft123!` | citizen |
-| `entidad@ecosoft.local` | `EcoSoft123!` | municipal |
+| `test@ecosoft.local` | `DEMO_CITIZEN_PASSWORD` | citizen |
+| `entidad@ecosoft.local` | `DEMO_MUNICIPAL_PASSWORD` | municipal |
 
-`npm run db:seed` usa esas contraseñas por defecto; puedes cambiarlas con
-`DEMO_CITIZEN_PASSWORD` / `DEMO_MUNICIPAL_PASSWORD` antes de sembrar, o rotarlas
-después con `npm run db:set-password -- <email> '<nueva>'`.
+`npm run db:seed` genera una contraseña aleatoria para cada cuenta nueva si su variable está vacía. Para usar las cuentas de muestra, configura sus contraseñas antes de sembrar o actualízalas con `npm run db:set-password -- <email> <nueva>`.
 
 Prueba rápida del API de autenticación:
 
 ```bash
 curl -s -X POST http://localhost:3000/v1/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"email":"test@ecosoft.local","password":"EcoSoft123!"}' | head
+  -d '{"email":"test@ecosoft.local","password":"<contraseña de prueba elegida>"}' | head
 # El contrato completo vive en http://localhost:3000/docs
 ```
 
-Google Sign-In: define `GOOGLE_WEB_CLIENT_ID` en `backend/.env` y en
-`android/local.properties` (`GOOGLE_WEB_CLIENT_ID=...`) para activar el botón;
-sin él, la app ofrece solo correo/contraseña.
+Para habilitar «Continuar con Google», configura el cliente OAuth web como
+`GOOGLE_WEB_CLIENT_ID` en la API. Android consulta `GET /v1/auth/providers`
+al usar el botón. `android/local.properties` permite fijar el mismo ID web
+de forma opcional para compilaciones locales. Registra también un cliente
+OAuth de tipo Android con el paquete `com.ecosoft.app` y la huella SHA-1 del
+APK en el mismo proyecto de Google Cloud.
+
+En el entorno del equipo, aplica `npm run db:migrate` antes de actualizar
+la API y consulta `/readyz` al desplegar. Los despliegues con fotos en S3
+deben conservar su configuración de almacenamiento. Para instalaciones
+nuevas, `STORAGE_BACKEND=postgres` permite guardar las fotos en PostgreSQL.
+Configura `MUNICIPAL_PROVISIONING` como variable privada del servidor con el
+correo, el nombre y el hash Argon2id de la cuenta municipal.
 
 ### 3. Android
 

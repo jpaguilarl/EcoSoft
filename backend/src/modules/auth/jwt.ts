@@ -69,7 +69,7 @@ export async function verifyAccessToken(
     sub === '' ||
     typeof jti !== 'string' ||
     jti === '' ||
-    (role !== 'citizen' && role !== 'municipal')
+    (role !== 'citizen' && role !== 'municipal' && role !== 'admin')
   ) {
     throw new AppError('UNAUTHORIZED', GENERIC_VERIFY_DETAIL);
   }

@@ -34,12 +34,15 @@ interface ReportApi {
         @Query("sort") sort: String? = null,
         @Query("page") page: Int = 1,
         @Query("pageSize") pageSize: Int = 20,
+        @Query("from") from: String? = null,
+        @Query("zoneId") zoneId: String? = null,
     ): Response<PageDto<ReportSummaryDto>>
 
     @GET("reports/mine")
     suspend fun myReports(
         @Query("page") page: Int = 1,
         @Query("pageSize") pageSize: Int = 20,
+        @Query("status") status: String? = null,
     ): Response<PageDto<ReportSummaryDto>>
 
     @GET("reports/{id}")

@@ -13,7 +13,8 @@ data class User(
 /** Wire values are the API's lowercase role strings. */
 enum class UserRole(val label: String, val wire: String) {
     CITIZEN(label = "Ciudadano", wire = "citizen"),
-    MUNICIPAL(label = "Entidad municipal", wire = "municipal");
+    MUNICIPAL(label = "Entidad municipal", wire = "municipal"),
+    ADMIN(label = "Administrador", wire = "admin");
 
     companion object {
         fun fromWire(value: String): UserRole =

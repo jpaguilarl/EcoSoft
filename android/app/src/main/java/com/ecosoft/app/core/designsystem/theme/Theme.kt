@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 val LocalEcoColors = staticCompositionLocalOf { LightExtendedColors }
+val LocalEcoDarkTheme = staticCompositionLocalOf { false }
 val LocalEcoMotion = staticCompositionLocalOf { EcoMotionState(reducedMotion = false) }
 
 object EcoTheme {
@@ -69,6 +70,7 @@ fun EcoTheme(
 
     CompositionLocalProvider(
         LocalEcoColors provides extendedColors,
+        LocalEcoDarkTheme provides darkTheme,
         LocalEcoMotion provides motion,
     ) {
         MaterialTheme(

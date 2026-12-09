@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.ecosoft.app.core.designsystem.component.EcoCard
 import com.ecosoft.app.core.designsystem.component.EcoTextAction
@@ -71,14 +72,6 @@ fun InfoScreen(
                 .padding(horizontal = EcoSpacing.page),
             verticalArrangement = Arrangement.spacedBy(EcoSpacing.sm),
         ) {
-            Text(
-                text = "Todo lo importante, en un solo lugar. Las pantallas donde ya " +
-                    "usabas esta información siguen funcionando igual.",
-                style = EcoType.bodyMd,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = EcoSpacing.sm),
-            )
-
             InfoSection(
                 icon = EcoIcons.Warning,
                 title = "Cómo se calcula la prioridad",
@@ -195,14 +188,11 @@ private fun PriorityContent() {
         "Cada reporte recibe un puntaje de 0 a 100. El servidor combina cuatro " +
             "factores con estos pesos de referencia:",
     )
-    Bullet("Severidad", "35 % · qué tan grave es el punto (baja, media o alta).")
-    Bullet("Tipo de residuo", "25 % · el peso normativo de la categoría.")
-    Bullet("Proximidad", "25 % · cercanía a una zona sensible.")
-    Bullet("Recurrencia", "15 % · reportes activos en un radio de 75 m durante 30 días.")
+    Bullet("Severidad", "40 % · qué tan grave es el punto (baja, media o alta).")
+    Bullet("Zonas sensibles", "30 % · cercanía a colegios, cuerpos de agua o centros de salud.")
+    Bullet("Recurrencia", "30 % · otros reportes activos en un radio de 50 m durante 30 días. Cinco reportes completan el aporte.")
     Paragraph(
-        "El resultado se clasifica en alta (70 o más), media (40–69) o baja " +
-            "(menos de 40). Los residuos peligrosos que quedarían en baja suben " +
-            "al menos a media.",
+        "El resultado se clasifica en alta (67 o más), media (desde 34 y por debajo de 67) o baja (menos de 34).",
     )
     Paragraph(
         "Los pesos pueden ajustarse por configuración del servidor. El desglose " +
@@ -214,9 +204,10 @@ private fun PriorityContent() {
 
 @Composable
 private fun WasteContent(onOpenCategories: () -> Unit) {
+    val uriHandler = LocalUriHandler.current
     Paragraph(
-        "La NTP 900.058:2019 agrupa los residuos en cinco corrientes. Separa " +
-            "según el color del contenedor:",
+        "La NTP 900.058:2019 asigna cuatro colores al almacenamiento de residuos municipales. " +
+            "EcoSoft añade una sección de manejo especial para residuos como los aparatos eléctricos y electrónicos.",
     )
     WasteStream.entries.forEach { stream ->
         val colors = EcoTheme.colors.streamFor(stream.colorToken)
@@ -247,6 +238,12 @@ private fun WasteContent(onOpenCategories: () -> Unit) {
         text = "Ver catálogo completo",
         onClick = onOpenCategories,
     )
+    EcoTextAction("Código de colores del MINAM", {
+        uriHandler.openUri("https://www.minam.gob.pe/gestion-de-residuos-solidos/norma-tecnica-peruana-de-colores-ntp-900-058-2019/")
+    })
+    EcoTextAction("Guía del MINAM sobre aparatos eléctricos y electrónicos", {
+        uriHandler.openUri("https://www.gob.pe/institucion/minam/informes-publicaciones/1503643-regimen-especial-de-gestion-y-manejo-de-residuos-de-aparatos-electricos-y-electronicos")
+    })
 }
 
 @Composable
@@ -263,7 +260,7 @@ private fun ZonesContent() {
     Bullet("Colegio y centro de salud", "0.9.")
     Bullet("Otro receptor", "0.5.")
     Paragraph(
-        "Si el reporte cae dentro del radio de la zona o hasta 500 m de su " +
+        "Si el reporte cae dentro del radio de la zona o a menos de 300 m de su " +
             "borde, su puntaje de proximidad sube; cuanto más cerca, mayor el " +
             "aporte.",
         small = true,
@@ -332,18 +329,8 @@ private fun Paragraph(text: String, small: Boolean = false) {
 
 @Composable
 private fun Bullet(title: String, text: String) {
-    Row(verticalAlignment = Alignment.Top) {
-        Box(
-            modifier = Modifier
-                .padding(top = 7.dp)
-                .size(5.dp)
-                .background(MaterialTheme.colorScheme.primary, CircleShape),
-        )
-        Spacer(Modifier.width(EcoSpacing.sm))
-        Text(
-            text = "$title · $text",
-            style = EcoType.bodyMd,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, style = EcoType.labelLg)
+        Text(text, style = EcoType.bodyMd, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

@@ -17,9 +17,8 @@ import com.ecosoft.app.core.designsystem.component.EcoBottomDestination
 import com.ecosoft.app.core.designsystem.component.EcoTopBar
 
 /**
- * Citizen/municipal shell: 64 dp top bar, content, exactly three bottom
- * destinations. Insets are consumed here so every placeholder respects the
- * system bars while keeping the canonical 80 dp navigation bar.
+ * Citizen/municipal shell. Insets are consumed here so destinations respect
+ * the system bars.
  */
 @Composable
 fun EcoShell(
@@ -29,6 +28,7 @@ fun EcoShell(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    showBrand: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable () -> Unit,
 ) {
@@ -42,6 +42,7 @@ fun EcoShell(
             modifier = Modifier.fillMaxWidth(),
             navigationIcon = if (onBack != null) com.ecosoft.app.core.designsystem.icon.EcoIcons.Back else null,
             onNavigationClick = onBack,
+            showBrand = showBrand,
             actions = actions,
         )
         Box(modifier = Modifier.weight(1f)) {

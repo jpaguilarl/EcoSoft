@@ -29,7 +29,7 @@ export const ARGON2_PROFILE = {
  */
 const ARGON2_ALGORITHM = 2 as Algorithm;
 
-export const PASSWORD_MIN_LENGTH = 10;
+export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 128;
 
 /** Legacy D1 scrypt parameters. */
@@ -106,7 +106,7 @@ export interface PasswordPolicyResult {
 }
 
 /**
- * Registration password policy: 10–128 characters, at least one letter and
+ * Registration password policy: 8–128 characters, at least one letter and
  * one digit, and not present in the embedded common-password list.
  */
 export function validatePasswordPolicy(password: string): PasswordPolicyResult {

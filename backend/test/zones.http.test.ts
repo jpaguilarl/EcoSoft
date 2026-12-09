@@ -51,10 +51,10 @@ describe('zone weight derivation', () => {
 
 describe('POST /v1/zones', () => {
   it('derives the weight and ignores a client-provided weight', async () => {
-    const { app, municipalToken, zones } = await buildReportsHarness();
+    const { app, adminToken, zones } = await buildReportsHarness();
     const response = await request(app)
       .post('/v1/zones')
-      .set('Authorization', `Bearer ${municipalToken}`)
+      .set('Authorization', `Bearer ${adminToken}`)
       .send({
         name: 'Colegio San José',
         type: 'colegio',
@@ -77,10 +77,10 @@ describe('POST /v1/zones', () => {
   });
 
   it('returns the queued recomputation with its estimate', async () => {
-    const { app, municipalToken } = await buildReportsHarness();
+    const { app, adminToken } = await buildReportsHarness();
     const response = await request(app)
       .post('/v1/zones')
-      .set('Authorization', `Bearer ${municipalToken}`)
+      .set('Authorization', `Bearer ${adminToken}`)
       .send({
         name: 'Humedal',
         type: 'cuerpo_agua',
@@ -93,7 +93,7 @@ describe('POST /v1/zones', () => {
   });
 
   it('validates name, radius and coordinates', async () => {
-    const { app, municipalToken } = await buildReportsHarness();
+    const { app, adminToken } = await buildReportsHarness();
     const base = {
       name: 'Zona válida',
       type: 'colegio',
@@ -112,7 +112,7 @@ describe('POST /v1/zones', () => {
     for (const override of cases) {
       await request(app)
         .post('/v1/zones')
-        .set('Authorization', `Bearer ${municipalToken}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .send({ ...base, ...override })
         .expect(422);
     }
@@ -153,19 +153,19 @@ describe('GET /v1/zones', () => {
 
 describe('PATCH/DELETE /v1/zones/{id}', () => {
   it('rejects empty patches', async () => {
-    const { app, municipalToken } = await buildReportsHarness();
+    const { app, adminToken } = await buildReportsHarness();
     await request(app)
       .patch(`/v1/zones/${sampleZone().id}`)
-      .set('Authorization', `Bearer ${municipalToken}`)
+      .set('Authorization', `Bearer ${adminToken}`)
       .send({ unrelated: true })
       .expect(422);
   });
 
   it('returns the recomputation when geometry or type changes', async () => {
-    const { app, municipalToken, zones } = await buildReportsHarness();
+    const { app, adminToken, zones } = await buildReportsHarness();
     const response = await request(app)
       .patch(`/v1/zones/${sampleZone().id}`)
-      .set('Authorization', `Bearer ${municipalToken}`)
+      .set('Authorization', `Bearer ${adminToken}`)
       .send({ type: 'cuerpo_agua', radiusM: 100 })
       .expect(200);
     expect(response.body.recompute).toEqual({ queued: true, estimatedReports: 3 });
@@ -175,10 +175,10 @@ describe('PATCH/DELETE /v1/zones/{id}', () => {
   });
 
   it('soft-deletes and queues recomputation', async () => {
-    const { app, municipalToken, zones } = await buildReportsHarness();
+    const { app, adminToken, zones } = await buildReportsHarness();
     const response = await request(app)
       .delete(`/v1/zones/${sampleZone().id}`)
-      .set('Authorization', `Bearer ${municipalToken}`)
+      .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
     expect(response.body.isActive).toBe(false);
     expect(response.body.recompute).toEqual({ queued: true, estimatedReports: 10 });

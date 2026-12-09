@@ -295,7 +295,7 @@ private fun CameraContent(
                 shape = RoundedCornerShape(8.dp),
             ) {
                 Text(
-                    text = "Encuadra el punto de acumulación",
+                    text = "Usa buena luz y encuadra todo el punto de acumulación",
                     style = EcoType.labelMd,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(horizontal = EcoSpacing.md, vertical = EcoSpacing.sm),

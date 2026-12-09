@@ -24,12 +24,16 @@ import com.ecosoft.app.domain.repository.ReportRepository
 import com.ecosoft.app.domain.repository.SubmitOutcome
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeoutException
 
@@ -53,11 +57,13 @@ data class ConfirmUiState(
     val selectedCategory: ReportCategory?
         get() = catalog?.categories?.firstOrNull { it.id == draft?.categoryId }
 
+    val hasLocation: Boolean
+        get() = CaptureDraftValidator.validateLocation(draft?.latitude, draft?.longitude) == null
+
     val canSubmit: Boolean
         get() = draft != null &&
             draft.categoryId != null &&
-            draft.latitude != null &&
-            draft.longitude != null &&
+            hasLocation &&
             !sending
 }
 
@@ -78,8 +84,10 @@ class ConfirmReportViewModel @Inject constructor(
 
     private val draftId: String = savedStateHandle["draftId"] ?: ""
     private val mapper = LabelCategoryMapper()
+    private val draftWrites = Mutex()
+    private var locationJob: Job? = null
 
-    private val _state = MutableStateFlow(ConfirmUiState(locationLoading = true))
+    private val _state = MutableStateFlow(ConfirmUiState())
     val state: StateFlow<ConfirmUiState> = _state.asStateFlow()
 
     init {
@@ -94,49 +102,19 @@ class ConfirmReportViewModel @Inject constructor(
                 return@launch
             }
             _state.update { it.copy(draft = draft, loading = false) }
+            if (!_state.value.hasLocation) refreshLocation()
             val catalogJob = async { loadCatalog() }
             val labelsJob = async { runLabeling(draft.imagePath) }
-            val locationJob = async { resolveLocation() }
             val catalog = catalogJob.await()
             val labels = labelsJob.await()
-            val location = locationJob.await()
-
-            if (location != null) {
-                persist { draft ->
-                    draft.copy(
-                        latitude = location.latitude,
-                        longitude = location.longitude,
-                        accuracyM = location.accuracyM,
-                    )
-                }
-            }
             _state.update { current ->
-                val categories = catalog?.categories.orEmpty()
                 current.copy(
                     labels = labels,
-                    suggestions = mapper.suggest(labels, categories),
+                    suggestions = mapper.suggest(labels, catalog?.categories.orEmpty()),
                     aiUnavailable = labels.isEmpty(),
-                    location = location ?: current.location,
-                    draft = if (location != null) {
-                        current.draft?.copy(
-                            latitude = location.latitude,
-                            longitude = location.longitude,
-                            accuracyM = location.accuracyM,
-                        )
-                    } else {
-                        current.draft
-                    },
-                    locationLoading = false,
-                    locationError = if (location == null) {
-                        "No pudimos obtener tu ubicación. Sal al aire libre e inténtalo de nuevo."
-                    } else {
-                        null
-                    },
                 )
             }
-            if (labels.isNotEmpty()) {
-                persist { it.copy(aiLabels = labels, aiSuggested = true) }
-            }
+            if (labels.isNotEmpty()) editDraft { it.copy(aiLabels = labels, aiSuggested = true) }
         }
     }
 
@@ -179,80 +157,66 @@ class ConfirmReportViewModel @Inject constructor(
         return labels
     }
 
-    private suspend fun resolveLocation(): GeoPoint? {
-        _state.update { it.copy(locationLoading = true) }
-        val location = withTimeoutOrNull(15_000) {
-            runCatching { locationProvider.current() }.getOrNull()
-        }
-        _state.update { it.copy(locationLoading = false) }
-        return location
-    }
-
     fun retryCatalog() {
         viewModelScope.launch { loadCatalog() }
     }
 
     fun refreshLocation() {
-        viewModelScope.launch {
-            _state.update { it.copy(locationLoading = true, locationError = null) }
+        if (_state.value.draft == null || _state.value.sending) return
+        locationJob?.cancel()
+        _state.update { it.copy(locationLoading = true, locationError = null) }
+        locationJob = viewModelScope.launch {
             val location = withTimeoutOrNull(15_000) {
-                runCatching { locationProvider.current() }.getOrNull()
-            }
-            _state.update {
-                it.copy(
-                    location = location ?: it.location,
-                    draft = if (location != null) {
-                        it.draft?.copy(
-                            latitude = location.latitude,
-                            longitude = location.longitude,
-                            accuracyM = location.accuracyM,
-                        )
-                    } else {
-                        it.draft
-                    },
-                    locationLoading = false,
-                    locationError = if (location == null) {
-                        "No pudimos obtener tu ubicación. Inténtalo de nuevo."
-                    } else {
-                        null
-                    },
-                )
-            }
-            if (location != null) {
-                persist { draft ->
-                    draft.copy(
-                        latitude = location.latitude,
-                        longitude = location.longitude,
-                        accuracyM = location.accuracyM,
-                    )
+                try {
+                    locationProvider.current()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
                 }
             }
+            if (location == null) {
+                _state.update {
+                    it.copy(
+                        locationLoading = false,
+                        locationError = "No encontramos tu ubicación por GPS. Puedes marcar el punto en el mapa.",
+                    )
+                }
+                return@launch
+            }
+            saveLocation(location.latitude, location.longitude, location.accuracyM)
+            _state.update {
+                it.copy(location = location, locationLoading = false)
+            }
         }
+    }
+
+    fun selectLocation(latitude: Double, longitude: Double) {
+        if (_state.value.sending || CaptureDraftValidator.validateLocation(latitude, longitude) != null) return
+        locationJob?.cancel()
+        saveLocation(latitude, longitude, accuracyM = null)
+        _state.update {
+            it.copy(location = null, locationLoading = false, locationError = null)
+        }
+    }
+
+    private fun saveLocation(latitude: Double, longitude: Double, accuracyM: Float?) {
+        editDraft { it.copy(latitude = latitude, longitude = longitude, accuracyM = accuracyM) }
     }
 
     fun selectCategory(category: ReportCategory) {
-        _state.update { current ->
-            current.copy(
-                draft = current.draft?.copy(
-                    categoryId = category.id,
-                    categorySlug = category.slug,
-                    severity = category.defaultSeverity,
-                ),
-                formError = null,
-            )
+        editDraft {
+            it.copy(categoryId = category.id, categorySlug = category.slug, severity = category.defaultSeverity)
         }
-        persist { it.copy(categoryId = category.id, categorySlug = category.slug, severity = category.defaultSeverity) }
     }
 
     fun selectSeverity(severity: Severity) {
-        _state.update { it.copy(draft = it.draft?.copy(severity = severity)) }
-        persist { it.copy(severity = severity) }
+        editDraft { it.copy(severity = severity) }
     }
 
     fun updateNotes(notes: String) {
         if (notes.length > CaptureDraftValidator.MAX_NOTES) return
-        _state.update { it.copy(draft = it.draft?.copy(notes = notes), formError = null) }
-        persist { it.copy(notes = notes) }
+        editDraft { it.copy(notes = notes) }
     }
 
     fun dismissError() {
@@ -266,9 +230,13 @@ class ConfirmReportViewModel @Inject constructor(
             _state.update { it.copy(formError = error) }
             return
         }
-        _state.update { it.copy(sending = true, formError = null) }
+        locationJob?.cancel()
+        _state.update { it.copy(sending = true, formError = null, locationLoading = false) }
         viewModelScope.launch {
-            drafts.updateStatus(draft.clientUuid, DraftStatus.SYNCING)
+            draftWrites.withLock {
+                drafts.save(draft)
+                drafts.updateStatus(draft.clientUuid, DraftStatus.SYNCING)
+            }
             when (val outcome = reportRepository.submit(draft)) {
                 is SubmitOutcome.Created -> {
                     drafts.updateStatus(
@@ -306,8 +274,11 @@ class ConfirmReportViewModel @Inject constructor(
         }
     }
 
-    private fun persist(transform: (ReportDraft) -> ReportDraft) {
+    private fun editDraft(transform: (ReportDraft) -> ReportDraft) {
+        if (_state.value.sending) return
         val draft = _state.value.draft ?: return
-        viewModelScope.launch { drafts.save(transform(draft)) }
+        val updated = transform(draft)
+        _state.update { it.copy(draft = updated, formError = null) }
+        viewModelScope.launch { draftWrites.withLock { drafts.save(updated) } }
     }
 }

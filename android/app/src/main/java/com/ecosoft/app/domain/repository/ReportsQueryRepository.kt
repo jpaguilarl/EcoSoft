@@ -15,12 +15,19 @@ interface ReportsQueryRepository {
     ): ReportQueryResult
 
     suspend fun myReports(page: Int, pageSize: Int = 20): ReportPage
+    suspend fun myReports(page: Int, pageSize: Int, status: ReportStatus?): ReportPage =
+        myReports(page, pageSize)
+
+    suspend fun mapReports(bbox: String, priorities: Set<Priority>, pageSize: Int, filters: MapReportFilters): ReportQueryResult =
+        mapReports(bbox, priorities, pageSize)
 
     suspend fun detail(reportId: String): ReportDetail
 
     /** Authenticated absolute URL for a `/v1/media/...` path. */
     fun mediaUrl(path: String?): String?
 }
+
+data class MapReportFilters(val status: ReportStatus? = null, val days: Long? = null, val zoneId: String? = null)
 
 /** Priority list used by the map filters (wire values). */
 fun Set<Priority>.toWireList(): String? =

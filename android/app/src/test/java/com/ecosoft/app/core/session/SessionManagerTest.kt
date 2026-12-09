@@ -82,6 +82,26 @@ class SessionManagerTest {
     }
 
     @Test
+    fun `a late refresh or profile response cannot replace another account`() = runTest {
+        val store = FakeSessionStore()
+        val manager = SessionManager(store)
+        val otherUser = user().copy(id = "u2", email = "maria@example.com", displayName = "María")
+        manager.onSessionPayload("old-access", "old-refresh", user(), profileJson)
+        manager.onSessionPayload("new-access", "new-refresh", otherUser, "{}")
+
+        val applied = manager.onSessionPayload(
+            "late-access", "late-refresh", user(), profileJson, expectedRefreshToken = "old-refresh",
+        )
+        manager.cacheProfile(user())
+        manager.logout(expectedRefreshToken = "old-refresh")
+
+        assertEquals(false, applied)
+        assertEquals(otherUser, manager.currentUser.value)
+        assertEquals("new-access", manager.accessTokenOrNull)
+        assertEquals("new-refresh", store.refresh)
+    }
+
+    @Test
     fun `logout clears everything`() = runTest {
         val store = FakeSessionStore()
         val manager = SessionManager(store)

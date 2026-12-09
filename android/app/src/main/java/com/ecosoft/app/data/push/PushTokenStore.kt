@@ -2,12 +2,14 @@ package com.ecosoft.app.data.push
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 private val Context.pushDataStore by preferencesDataStore(name = "push_tokens")
 
@@ -19,6 +21,11 @@ private val Context.pushDataStore by preferencesDataStore(name = "push_tokens")
 class PushTokenStore @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
+    val enabled = context.pushDataStore.data.map { it[ENABLED_KEY] ?: true }
+
+    suspend fun setEnabled(value: Boolean) {
+        context.pushDataStore.edit { it[ENABLED_KEY] = value }
+    }
     suspend fun save(token: String) {
         context.pushDataStore.edit { prefs -> prefs[TOKEN_KEY] = token }
     }
@@ -31,5 +38,6 @@ class PushTokenStore @Inject constructor(
 
     private companion object {
         val TOKEN_KEY = stringPreferencesKey("fcm_token")
+        val ENABLED_KEY = booleanPreferencesKey("notifications_enabled")
     }
 }

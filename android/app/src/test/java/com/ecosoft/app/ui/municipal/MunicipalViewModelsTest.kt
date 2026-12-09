@@ -206,6 +206,24 @@ class MunicipalViewModelsTest {
     }
 
     @Test
+    fun `returning to the inbox replaces stale statuses and counts`() {
+        val repo = FakeMunicipal(
+            page = PrioritizedPage(listOf(summary("a")), InboxCounts(pending = 1), 1, 20, 1),
+        )
+        val vm = inboxViewModel(repo)
+        dispatcher.scheduler.advanceUntilIdle()
+        repo.page = PrioritizedPage(
+            listOf(summary("a", ReportStatus.IN_ATTENTION)), InboxCounts(inAttention = 1), 1, 20, 1,
+        )
+        vm.refreshOnResume()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(ReportStatus.IN_ATTENTION, vm.state.value.items.single().status)
+        assertEquals(0, vm.state.value.counts.pending)
+        assertEquals(1, vm.state.value.counts.inAttention)
+    }
+
+    @Test
     fun `inbox pagination appends without duplicates`() {
         val repo = FakeMunicipal(
             page = PrioritizedPage(listOf(summary("a"), summary("b")), InboxCounts(), 1, 2, 3),
@@ -288,10 +306,11 @@ class MunicipalViewModelsTest {
             MunicipalReportDetailViewModel.transitions(ReportStatus.PENDING).map { it.label },
         )
         assertEquals(
-            listOf("Marcar resuelto", "Devolver a pendiente"),
+            listOf("Finalizar reporte", "Devolver a pendiente"),
             MunicipalReportDetailViewModel.transitions(ReportStatus.IN_ATTENTION).map { it.label },
         )
         assertTrue(MunicipalReportDetailViewModel.transitions(ReportStatus.RESOLVED).single().requiresNote)
+        assertTrue(MunicipalReportDetailViewModel.transitions(ReportStatus.IN_ATTENTION).first().requiresNote)
     }
 
     @Test

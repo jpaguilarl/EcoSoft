@@ -5,9 +5,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +32,7 @@ import com.ecosoft.app.core.designsystem.theme.StreamColors
 import com.ecosoft.app.core.designsystem.theme.streamFor
 import com.ecosoft.app.domain.model.Priority
 import com.ecosoft.app.domain.model.ReportStatus
+import com.ecosoft.app.core.designsystem.theme.reportStatusColors
 import com.ecosoft.app.domain.model.WasteStream
 
 private data class ChipPalette(
@@ -90,51 +93,34 @@ fun PriorityChip(
     }
 }
 
-private data class StatusPalette(
-    val container: Color,
-    val onContainer: Color,
-    val icon: ImageVector,
-)
-
-@Composable
-private fun statusPalette(status: ReportStatus): StatusPalette = when (status) {
-    ReportStatus.PENDING -> StatusPalette(
-        MaterialTheme.colorScheme.secondaryContainer,
-        MaterialTheme.colorScheme.onSecondaryContainer,
-        EcoIcons.Pending,
-    )
-    ReportStatus.IN_ATTENTION -> StatusPalette(
-        MaterialTheme.colorScheme.tertiaryContainer,
-        MaterialTheme.colorScheme.onTertiaryContainer,
-        EcoIcons.InProgress,
-    )
-    ReportStatus.RESOLVED -> StatusPalette(
-        EcoTheme.colors.successContainer,
-        EcoTheme.colors.onSuccessContainer,
-        EcoIcons.CheckCircle,
-    )
-}
-
 /** Status chip: Always icon + text label. */
 @Composable
 fun StatusChip(
     status: ReportStatus,
     modifier: Modifier = Modifier,
 ) {
-    val palette = statusPalette(status)
+    val palette = reportStatusColors(status)
+    val icon = when (status) {
+        ReportStatus.PENDING -> EcoIcons.Pending
+        ReportStatus.IN_ATTENTION -> EcoIcons.InProgress
+        ReportStatus.RESOLVED -> EcoIcons.CheckCircle
+    }
     Row(
         modifier = modifier
-            .background(palette.container, EcoShape.default)
+            .background(palette.container, EcoShape.full)
             .padding(horizontal = 10.dp, vertical = 4.dp)
             .heightIn(min = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Icon(
-            imageVector = palette.icon,
+            imageVector = icon,
             contentDescription = null,
-            tint = palette.onContainer,
-            modifier = Modifier.size(14.dp),
+            tint = MaterialTheme.colorScheme.onTertiary,
+            modifier = Modifier
+                .size(20.dp)
+                .background(palette.color, EcoShape.full)
+                .padding(3.dp),
         )
         Text(text = status.label, style = EcoType.labelSm, color = palette.onContainer)
     }
@@ -183,6 +169,7 @@ fun FilterPill(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    indicatorColor: Color? = null,
 ) {
     Box(
         modifier = modifier
@@ -204,6 +191,10 @@ fun FilterPill(
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (indicatorColor != null) {
+                Box(Modifier.size(10.dp).background(indicatorColor, EcoShape.full))
+                Spacer(Modifier.width(EcoSpacing.xs))
+            }
             Text(
                 text = label,
                 style = EcoType.labelMd,

@@ -4,7 +4,9 @@ import { API_TAGS, registry } from './registry.js';
 // Side-effect imports: register the D2 auth and D3 reporting schemas/paths in
 // the shared registry before the document is generated.
 import '../auth/auth.schemas.js';
+import '../auth/recovery.routes.js';
 import '../reports/reports.schemas.js';
+import '../rewards/rewards.routes.js';
 
 export const API_VERSION = '0.1.0';
 

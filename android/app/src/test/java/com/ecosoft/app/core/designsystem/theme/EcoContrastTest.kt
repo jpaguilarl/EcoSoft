@@ -48,6 +48,15 @@ class EcoContrastTest {
     }
 
     @Test
+    fun `report status labels remain legible in both themes`() {
+        listOf(LightReportStatuses, DarkReportStatuses).forEach { palette ->
+            palette.forEach { (status, colors) ->
+                assertPair(status.label, colors.onContainer, colors.container)
+            }
+        }
+    }
+
+    @Test
     fun `normative stream text pairs meet WCAG AA in both themes`() {
         listOf(DarkExtendedColors, LightExtendedColors).forEach { colors ->
             val streams = listOf(

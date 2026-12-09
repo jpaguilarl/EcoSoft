@@ -24,7 +24,7 @@ function legacyScryptHash(password: string, salt: Buffer): Promise<string> {
 
 describe('hashPassword', () => {
   it('produces an Argon2id PHC string with the D2 profile', async () => {
-    const hash = await hashPassword('EcoSoft123!');
+    const hash = await hashPassword('SamplePassword7!');
 
     expect(hash).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
     expect(hash.startsWith('$argon2id$')).toBe(true);
@@ -32,8 +32,8 @@ describe('hashPassword', () => {
   });
 
   it('produces different hashes for the same password (random salt)', async () => {
-    const first = await hashPassword('EcoSoft123!');
-    const second = await hashPassword('EcoSoft123!');
+    const first = await hashPassword('SamplePassword7!');
+    const second = await hashPassword('SamplePassword7!');
     expect(first).not.toBe(second);
   });
 });
@@ -57,13 +57,13 @@ describe('verifyPassword', () => {
   });
 
   it('verifies the legacy D1 scrypt format and flags it as legacy', async () => {
-    const hash = await legacyScryptHash('EcoSoft123!', randomBytes(16));
+    const hash = await legacyScryptHash('SamplePassword7!', randomBytes(16));
     expect(hash).toMatch(/^scrypt\$[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+$/);
-    expect(await verifyPassword(hash, 'EcoSoft123!')).toEqual({ valid: true, legacy: true });
+    expect(await verifyPassword(hash, 'SamplePassword7!')).toEqual({ valid: true, legacy: true });
   });
 
   it('rejects a wrong password against a legacy scrypt hash', async () => {
-    const hash = await legacyScryptHash('EcoSoft123!', randomBytes(16));
+    const hash = await legacyScryptHash('SamplePassword7!', randomBytes(16));
     expect(await verifyPassword(hash, 'not-my-password-1')).toEqual({
       valid: false,
       legacy: true,
@@ -143,7 +143,7 @@ describe('validatePasswordPolicy', () => {
     expect(result.errors.length).toBe(2);
     expect(result.errors).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ message: expect.stringContaining('at least 10') }),
+        expect.objectContaining({ message: expect.stringContaining('at least 8') }),
         expect.objectContaining({ message: expect.stringContaining('one digit') }),
       ]),
     );

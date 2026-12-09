@@ -19,6 +19,7 @@ import com.ecosoft.app.domain.repository.DraftRepository
 import com.ecosoft.app.domain.repository.ReportRepository
 import com.ecosoft.app.domain.repository.SubmitOutcome
 import java.util.concurrent.TimeoutException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -165,7 +166,7 @@ class ConfirmReportViewModelTest {
 
     private fun viewModel(
         labels: FakeLabeler = FakeLabeler(listOf(DetectedLabel("battery", 0.9f))),
-        location: FakeLocation = FakeLocation(point),
+        location: LocationProvider = FakeLocation(point),
         reports: FakeReports = FakeReports(createdOutcome),
         drafts: FakeDrafts = FakeDrafts(draft()),
         catalogRepository: CatalogRepository = FakeCatalog(catalog),
@@ -238,10 +239,19 @@ class ConfirmReportViewModelTest {
     }
 
     @Test
-    fun `selecting a category applies its default severity and persists`() {
+    fun `text assistant suggests a catalog category when the material is clear`() {
+        val classify = { text: String -> com.ecosoft.app.ui.common.categoryFromDescription(text, categories) }
+        assertEquals("papel", classify("Tengo una caja de cartón")?.slug)
+        assertEquals("peligrosos", classify("Encontré pilas usadas")?.slug)
+        assertNull(classify("Hay pilas y cartón"))
+    }
+
+    @Test
+    fun `selecting a category without labels applies its default severity and persists`() {
         val drafts = FakeDrafts(draft())
-        val vm = viewModel(drafts = drafts)
+        val vm = viewModel(labels = FakeLabeler(emptyList()), drafts = drafts)
         dispatcher.scheduler.advanceUntilIdle()
+        assertTrue(vm.state.value.suggestions.isEmpty())
         vm.selectCategory(categories[1])
         dispatcher.scheduler.advanceUntilIdle()
         assertEquals(12, vm.state.value.draft?.categoryId)
@@ -325,5 +335,51 @@ class ConfirmReportViewModelTest {
         assertEquals(point.longitude, vm.state.value.draft?.longitude)
         assertEquals(point.accuracyM, vm.state.value.draft?.accuracyM)
         assertTrue(vm.state.value.canSubmit)
+    }
+
+    @Test
+    fun `a manual point is saved and sent even when GPS is unavailable`() {
+        val drafts = FakeDrafts(draft())
+        val reports = FakeReports(SubmitOutcome.Queued("Sin conexión"))
+        val vm = viewModel(location = FakeLocation(null), drafts = drafts, reports = reports)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        vm.selectLocation(-12.06, -77.08)
+        vm.selectCategory(categories.first())
+        vm.submit(onCreated = {}, onQueued = {})
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(-12.06, reports.submitted?.latitude)
+        assertEquals(-77.08, reports.submitted?.longitude)
+        assertNull(reports.submitted?.accuracyM)
+        assertEquals(-77.08, drafts.draft?.longitude)
+        assertTrue(drafts.statuses.contains("c1" to DraftStatus.QUEUED))
+
+        val gps = FakeLocation(point)
+        val reopened = viewModel(location = gps, drafts = drafts)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(0, gps.calls)
+        assertEquals(-77.08, reopened.state.value.draft?.longitude)
+    }
+
+    @Test
+    fun `a manual point takes precedence over an in-flight GPS request`() {
+        val pendingGps = CompletableDeferred<GeoPoint?>()
+        val location = object : LocationProvider {
+            override suspend fun current(): GeoPoint? = pendingGps.await()
+        }
+        val drafts = FakeDrafts(draft())
+        val vm = viewModel(location = location, drafts = drafts)
+        dispatcher.scheduler.runCurrent()
+        assertTrue(vm.state.value.locationLoading)
+
+        vm.selectLocation(-12.06, -77.08)
+        pendingGps.complete(point)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertFalse(vm.state.value.locationLoading)
+        assertEquals(-77.08, vm.state.value.draft?.longitude)
+        assertEquals(-77.08, drafts.draft?.longitude)
+        assertNull(drafts.draft?.accuracyM)
     }
 }

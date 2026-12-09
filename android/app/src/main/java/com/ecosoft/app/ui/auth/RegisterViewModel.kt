@@ -3,6 +3,8 @@ package com.ecosoft.app.ui.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ecosoft.app.core.network.DomainError
+import com.ecosoft.app.domain.repository.RegistrationForm
+import java.time.LocalDate
 import com.ecosoft.app.domain.usecase.RegisterUseCase
 import com.ecosoft.app.domain.usecase.UseCaseValidationError
 import com.ecosoft.app.domain.validation.FieldValidators
@@ -16,13 +18,18 @@ import kotlinx.coroutines.launch
 
 data class RegisterUiState(
     val displayName: String = "",
+    val lastName: String = "",
+    val birthDate: LocalDate? = null,
     val email: String = "",
     val password: String = "",
     val confirm: String = "",
     val passwordVisible: Boolean = false,
     val acceptedPrivacy: Boolean = false,
+    val acceptedTerms: Boolean = false,
     val loading: Boolean = false,
     val displayNameError: String? = null,
+    val lastNameError: String? = null,
+    val birthDateError: String? = null,
     val emailError: String? = null,
     val passwordError: String? = null,
     val confirmError: String? = null,
@@ -30,6 +37,13 @@ data class RegisterUiState(
 ) {
     val checklist: PasswordChecks
         get() = FieldValidators.passwordChecklist(password)
+    val canSubmit: Boolean
+        get() = !loading && acceptedPrivacy && acceptedTerms &&
+            FieldValidators.validateName(displayName, "tu nombre") == null &&
+            FieldValidators.validateName(lastName, "tus apellidos") == null &&
+            FieldValidators.validateDisplayName("${displayName.trim()} ${lastName.trim()}") == null &&
+            FieldValidators.validateBirthDate(birthDate) == null && FieldValidators.validateEmail(email) == null &&
+            checklist.allMet && password == confirm
 }
 
 @HiltViewModel
@@ -43,8 +57,16 @@ class RegisterViewModel @Inject constructor(
     fun onDisplayNameChange(value: String) =
         update { copy(displayName = value, displayNameError = null, generalError = null) }
 
+    fun onLastNameChange(value: String) =
+        update { copy(lastName = value, lastNameError = null, displayNameError = null, generalError = null) }
+
     fun onEmailChange(value: String) =
         update { copy(email = value, emailError = null, generalError = null) }
+
+    fun onBirthDateChange(value: LocalDate) =
+        update { copy(birthDate = value, birthDateError = FieldValidators.validateBirthDate(value), generalError = null) }
+
+    fun onAcceptTerms(accepted: Boolean) = update { copy(acceptedTerms = accepted) }
 
     fun onPasswordChange(value: String) = update {
         copy(
@@ -79,17 +101,24 @@ class RegisterViewModel @Inject constructor(
     fun submit() {
         val current = _uiState.value
         if (current.loading) return
-        val nameError = FieldValidators.validateDisplayName(current.displayName)
+        val fullName = "${current.displayName.trim()} ${current.lastName.trim()}"
+        val nameError = FieldValidators.validateName(current.displayName, "tu nombre")
+            ?: FieldValidators.validateDisplayName(fullName)
+        val lastNameError = FieldValidators.validateName(current.lastName, "tus apellidos")
+        val birthDateError = FieldValidators.validateBirthDate(current.birthDate)
         val emailError = FieldValidators.validateEmail(current.email)
         val passwordError = FieldValidators.validatePassword(current.password)
         val confirmError = FieldValidators.validateConfirmation(current.password, current.confirm)
-        if (nameError != null || emailError != null || passwordError != null || confirmError != null) {
+        if (!current.canSubmit) {
             update {
                 copy(
                     displayNameError = nameError,
+                    lastNameError = lastNameError,
+                    birthDateError = birthDateError,
                     emailError = emailError,
                     passwordError = passwordError,
                     confirmError = confirmError,
+                    generalError = if (!current.acceptedTerms || !current.acceptedPrivacy) "Acepta las normas y el aviso de privacidad" else null,
                 )
             }
             return
@@ -98,11 +127,12 @@ class RegisterViewModel @Inject constructor(
         viewModelScope.launch {
             val failure = runCatching {
                 register(
-                    displayName = current.displayName,
+                    displayName = fullName,
                     email = current.email,
                     password = current.password,
                     confirm = current.confirm,
                     acceptedPrivacy = current.acceptedPrivacy,
+                    form = RegistrationForm(current.displayName, current.lastName, requireNotNull(current.birthDate), current.acceptedTerms),
                 )
             }.exceptionOrNull()
             _uiState.value = _uiState.value.copy(

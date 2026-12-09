@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,13 +19,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,12 +44,17 @@ import com.ecosoft.app.core.designsystem.component.EcoCard
 import com.ecosoft.app.core.designsystem.component.EcoDialog
 import com.ecosoft.app.core.designsystem.component.EcoSnackbar
 import com.ecosoft.app.core.designsystem.component.EcoTextAction
+import com.ecosoft.app.core.designsystem.component.EcoTextField
+import com.ecosoft.app.core.designsystem.component.FilterPill
 import com.ecosoft.app.core.designsystem.icon.EcoIcons
 import com.ecosoft.app.core.designsystem.theme.EcoShape
 import com.ecosoft.app.core.designsystem.theme.EcoSpacing
 import com.ecosoft.app.core.designsystem.theme.EcoTheme
 import com.ecosoft.app.core.designsystem.theme.EcoType
+import com.ecosoft.app.core.designsystem.theme.LocalAppAppearance
+import com.ecosoft.app.core.designsystem.theme.ThemeMode
 import com.ecosoft.app.domain.model.UserRole
+import com.ecosoft.app.core.navigation.Destinations
 
 /**
  * Perfil (D2-T10): avatar con inicial, identidad, rol, accesos futuros y
@@ -54,10 +65,11 @@ fun ProfileScreen(
     destinations: List<com.ecosoft.app.core.designsystem.component.EcoBottomDestination>,
     selectedRoute: String?,
     onSelect: (String) -> Unit,
-    onOpenGallery: (() -> Unit)?,
     onOpenReports: (() -> Unit)? = null,
     onOpenZones: (() -> Unit)? = null,
     onOpenInfo: ((String?) -> Unit)? = null,
+    onOpenPrivacy: () -> Unit,
+    onOpenRewards: (() -> Unit)? = null,
     onOpenNotifications: (() -> Unit)? = null,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
@@ -66,7 +78,11 @@ fun ProfileScreen(
     val deleteError by viewModel.deleteError.collectAsStateWithLifecycle()
     var logoutDialog by remember { mutableStateOf(false) }
     var deleteDialog by remember { mutableStateOf(false) }
+    var accountOptions by rememberSaveable { mutableStateOf(false) }
     val unreadCount by viewModel.unreadCount.collectAsStateWithLifecycle()
+    val impact by viewModel.impact.collectAsStateWithLifecycle()
+    val pushEnabled by viewModel.pushEnabled.collectAsStateWithLifecycle()
+    LaunchedEffect(user?.id) { viewModel.refreshImpact() }
 
     com.ecosoft.app.ui.common.EcoShell(
         title = "Perfil",
@@ -138,7 +154,27 @@ fun ProfileScreen(
                     }
                 }
 
+                EcoCard(Modifier.fillMaxWidth()) {
+                    val appearance = LocalAppAppearance.current
+                    Text("Apariencia", style = EcoType.titleMd)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(EcoSpacing.xs)) {
+                        ThemeMode.entries.forEach { mode ->
+                            FilterPill(mode.label, appearance.mode == mode, { appearance.select(mode) })
+                        }
+                    }
+                }
+
                 if (onOpenReports != null) {
+                    impact?.let { stats ->
+                        EcoCard(Modifier.fillMaxWidth()) {
+                            Text("Tu impacto", style = EcoType.titleMd)
+                            Text("${stats.sent} enviados · ${stats.resolved} resueltos", style = EcoType.bodyMd)
+                            stats.points?.let { points ->
+                                val level = if (points >= 200) "Canje habilitado" else "En progreso"
+                                Text("$points ecopuntos · $level", style = EcoType.bodySm)
+                            }
+                        }
+                    }
                     ProfileRow(
                         icon = EcoIcons.Map,
                         title = "Mis reportes",
@@ -162,6 +198,19 @@ fun ProfileScreen(
                         subtitle = if (unread > 0) "$unread sin leer" else "Bandeja y avisos de estado",
                         onClick = onOpenNotifications,
                     )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Avisos en este teléfono", style = EcoType.labelLg, modifier = Modifier.weight(1f))
+                        Switch(checked = pushEnabled, onCheckedChange = viewModel::setPushEnabled)
+                    }
+                }
+                if (onOpenRewards != null) {
+                    val citizen = selectedRoute == Destinations.CITIZEN_PROFILE
+                    ProfileRow(
+                        icon = EcoIcons.CheckCircle,
+                        title = if (citizen) "Mis bonificaciones" else "Gestionar canjes",
+                        subtitle = if (citizen) "Saldo, recompensas e historial de ecopuntos" else "Solicitudes de ecopuntos",
+                        onClick = onOpenRewards,
+                    )
                 }
                 if (onOpenInfo != null) {
                     ProfileRow(
@@ -175,23 +224,12 @@ fun ProfileScreen(
                     icon = EcoIcons.Info,
                     title = "Privacidad",
                     subtitle = "Datos, ubicación e imágenes",
-                    onClick = onOpenInfo?.let { open -> { open("privacy") } },
+                    onClick = onOpenPrivacy,
                 )
-                if (onOpenGallery != null) {
-                    ProfileRow(
-                        icon = EcoIcons.Filter,
-                        title = "Galería de componentes",
-                        subtitle = "Contrato visual · solo debug",
-                        onClick = onOpenGallery,
-                    )
-                }
 
-                ProfileRow(
-                    icon = EcoIcons.Delete,
-                    title = "Eliminar cuenta",
-                    subtitle = "Borra tu identidad y cierra la sesión",
-                    onClick = { deleteDialog = true },
-                    destructive = true,
+                EcoTextAction(
+                    text = "Cerrar sesión",
+                    onClick = { logoutDialog = true },
                 )
                 if (deleteError != null) {
                     EcoSnackbar(
@@ -199,10 +237,22 @@ fun ProfileScreen(
                         modifier = Modifier.padding(top = EcoSpacing.sm),
                     )
                 }
-                EcoTextAction(
-                    text = "Cerrar sesión",
-                    onClick = { logoutDialog = true },
-                )
+                EcoCard(Modifier.fillMaxWidth()) {
+                    Text("Gestión de cuenta", style = EcoType.titleMd)
+                    EcoTextAction(
+                        text = if (accountOptions) "Ocultar opciones de cuenta" else "Ver opciones de cuenta",
+                        onClick = { accountOptions = !accountOptions },
+                    )
+                    if (accountOptions) {
+                        ProfileRow(
+                            icon = EcoIcons.Delete,
+                            title = "Eliminar cuenta",
+                            subtitle = "Elimina tu nombre, correo y acceso",
+                            onClick = { deleteDialog = true },
+                            destructive = true,
+                        )
+                    }
+                }
                 Text(
                     text = "EcoSoft ${BuildConfig.VERSION_NAME} (${if (BuildConfig.DEBUG) "debug" else "release"})",
                     style = EcoType.caption,
@@ -213,28 +263,34 @@ fun ProfileScreen(
     }
 
     if (deleteDialog) {
-        EcoDialog(
-            title = "¿Eliminar tu cuenta?",
-            text = "Se borrarán tu nombre, correo y credenciales, y se cerrará la sesión. Tus reportes se conservan sin vínculo identificable. Esta acción no se puede deshacer.",
-            confirmLabel = if (deleting) "Eliminando…" else "Eliminar cuenta",
-            onConfirm = {
-                if (!deleting) {
-                    deleteDialog = false
-                    viewModel.deleteAccount()
+        var confirmation by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { deleteDialog = false },
+            title = { Text("Eliminar cuenta permanentemente") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(EcoSpacing.sm)) {
+                    Text("Se borrarán tu nombre, correo y acceso. Tus reportes se conservarán de forma anónima.")
+                    Text("Escribe ELIMINAR para confirmar.")
+                    EcoTextField(confirmation, { confirmation = it }, "Confirmación")
                 }
             },
-            onDismissRequest = {
-                if (!deleting) deleteDialog = false
+            confirmButton = {
+                TextButton(
+                    enabled = !deleting && confirmation.trim() == "ELIMINAR",
+                    onClick = {
+                        deleteDialog = false
+                        viewModel.deleteAccount()
+                    },
+                ) { Text("Eliminar definitivamente", color = if (confirmation.trim() == "ELIMINAR") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
             },
-            dismissLabel = "Cancelar",
-            destructive = true,
+            dismissButton = { TextButton(onClick = { deleteDialog = false }) { Text("Cancelar") } },
         )
     }
 
     if (logoutDialog) {
         EcoDialog(
             title = "¿Cerrar sesión?",
-            text = "Tendrás que ingresar de nuevo para reportar.",
+            text = "Podrás volver a acceder con la misma cuenta.",
             confirmLabel = "Cerrar sesión",
             onConfirm = {
                 logoutDialog = false
@@ -242,7 +298,6 @@ fun ProfileScreen(
             },
             onDismissRequest = { logoutDialog = false },
             dismissLabel = "Cancelar",
-            destructive = true,
         )
     }
 }

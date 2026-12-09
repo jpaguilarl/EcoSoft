@@ -2,7 +2,6 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("com.google.android.libraries.mapsplatform.secrets-gradle-plugin")
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
@@ -15,8 +14,7 @@ val localProperties = Properties().apply {
     if (file.exists()) file.inputStream().use(::load)
 }
 
-// Local secrets file (not committed), shared with the Secrets plugin for any
-// non-map key (e.g. GOOGLE_WEB_CLIENT_ID fallback).
+// Optional local overrides. Read explicitly so each build type controls its API URL.
 val secretProperties = Properties().apply {
     val file = rootProject.file("secrets.properties")
     if (file.exists()) file.inputStream().use(::load)
@@ -28,7 +26,8 @@ fun localOrEnv(name: String, default: String): String =
         ?: System.getenv(name)
         ?: default
 
-val debugBaseUrl = localOrEnv("BASE_URL_DEBUG", "http://10.0.2.2:3000/v1")
+val debugBaseUrl = providers.gradleProperty("ecosoftDebugApi")
+    .getOrElse(localOrEnv("BASE_URL_DEBUG", "http://10.0.2.2:3000/v1"))
 val releaseBaseUrl = localOrEnv("BASE_URL", "https://api.ecosoft.example/v1")
 val defaultMapLat = localOrEnv("DEFAULT_MAP_LAT", "-12.0535")
 val defaultMapLng = localOrEnv("DEFAULT_MAP_LNG", "-77.0872")

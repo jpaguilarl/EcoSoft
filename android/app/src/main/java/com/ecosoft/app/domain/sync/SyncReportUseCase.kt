@@ -8,6 +8,9 @@ import com.ecosoft.app.domain.repository.SubmitOutcome
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 data class SyncOutcome(
     val status: DraftStatus,
@@ -47,7 +50,15 @@ class SyncReportUseCase @Inject constructor(
             nextAttemptAtEpochMs = null,
         )
 
-        return when (val outcome = reports.submit(draft)) {
+        val outcome = try {
+            reports.submit(draft)
+        } catch (cancelled: CancellationException) {
+            withContext(NonCancellable) {
+                drafts.updateStatus(draft.clientUuid, DraftStatus.QUEUED, attempts = draft.attempts)
+            }
+            throw cancelled
+        }
+        return when (outcome) {
             is SubmitOutcome.Created -> {
                 drafts.updateStatus(
                     clientUuid = draft.clientUuid,

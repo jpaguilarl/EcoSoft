@@ -67,7 +67,7 @@ class MunicipalReportDetailViewModel @Inject constructor(
     fun changeStatus(target: ReportStatus, note: String?) {
         val detail = _state.value.detail ?: return
         if (_state.value.actionInProgress) return
-        _state.update { it.copy(actionInProgress = true, conflict = false) }
+        _state.update { it.copy(actionInProgress = true, conflict = false, message = null) }
         viewModelScope.launch {
             runCatching {
                 municipal.changeStatus(
@@ -120,9 +120,9 @@ class MunicipalReportDetailViewModel @Inject constructor(
             )
             ReportStatus.IN_ATTENTION -> listOf(
                 StatusAction(
-                    label = "Marcar resuelto",
+                    label = "Finalizar reporte",
                     target = ReportStatus.RESOLVED,
-                    requiresNote = false,
+                    requiresNote = true,
                     primary = true,
                 ),
                 StatusAction(

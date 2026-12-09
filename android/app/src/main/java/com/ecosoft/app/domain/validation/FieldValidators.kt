@@ -1,5 +1,8 @@
 package com.ecosoft.app.domain.validation
 
+import java.time.LocalDate
+import java.time.ZoneId
+
 /**
  * Client-side mirror of the server's field policy (D2). The server remains the
  * authority; these validators only prevent obvious round trips and power the
@@ -7,10 +10,27 @@ package com.ecosoft.app.domain.validation
  */
 object FieldValidators {
     private val EMAIL_REGEX = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
-    private const val MIN_PASSWORD = 10
+    const val MIN_PASSWORD = 8
     private const val MAX_PASSWORD = 128
     private const val MIN_DISPLAY_NAME = 2
     private const val MAX_DISPLAY_NAME = 80
+    private val NAME = Regex("""\p{L}[\p{L}\p{M}]*(?:[ '’-]\p{L}[\p{L}\p{M}]*)*""")
+
+    fun validateName(value: String, field: String): String? = when {
+        value.isBlank() -> "Ingresa $field"
+        !NAME.matches(value.trim()) -> "Usa letras para $field"
+        else -> null
+    }
+
+    fun validateBirthDate(
+        value: LocalDate?,
+        today: LocalDate = LocalDate.now(ZoneId.of("America/Lima")),
+    ): String? = when {
+        value == null -> "Selecciona tu fecha de nacimiento"
+        value > today -> "La fecha de nacimiento no puede estar en el futuro"
+        value > today.minusYears(14) -> "Debes tener al menos 14 años"
+        else -> null
+    }
 
     fun validateEmail(raw: String): String? = when {
         raw.isBlank() -> "Ingresa tu correo electrónico"

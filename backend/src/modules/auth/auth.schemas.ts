@@ -10,7 +10,7 @@ import { problem500, problemContent, registry } from '../openapi/registry.js';
  * `document.ts` and `auth.routes.ts` import it.
  */
 
-export const UserRoleSchema = z.enum(['citizen', 'municipal']);
+export const UserRoleSchema = z.enum(['citizen', 'municipal', 'admin']);
 
 export const UserSchema = registry.register(
   'User',
@@ -71,10 +71,24 @@ export const RegisterRequestSchema = registry.register(
       email: z.email().openapi({ example: 'ana@example.com' }),
       password: z.string().min(1).openapi({
         description:
-          '10-128 characters, at least one letter and one digit; common passwords are rejected.',
+          '8-128 characters, at least one letter and one digit; common passwords are rejected.',
         example: 'unaClaveLarga1',
       }),
       displayName: z.string().min(2).max(80).openapi({ example: 'Ana' }),
+      firstName: z
+        .string()
+        .trim()
+        .min(1)
+        .max(80)
+        .regex(/^\p{L}[\p{L}\p{M}]*(?:[ '’-]\p{L}[\p{L}\p{M}]*)*$/u),
+      lastName: z
+        .string()
+        .trim()
+        .min(1)
+        .max(80)
+        .regex(/^\p{L}[\p{L}\p{M}]*(?:[ '’-]\p{L}[\p{L}\p{M}]*)*$/u),
+      birthDate: z.iso.date(),
+      acceptedTerms: z.boolean(),
       acceptedPrivacy: z.boolean().openapi({ description: 'Must be true to create an account.' }),
     })
     .openapi({

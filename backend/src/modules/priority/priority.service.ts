@@ -141,9 +141,9 @@ export function proximityScore(
   return { score: roundHalfUp(clamp(bestScore, 0, 100), 2), zone: bestZone };
 }
 
-/** Frequency 1/2/3/5/10 → 0/25/50/100/100. */
+/** Five nearby reports fill the criterion. The subject report does not count. */
 export function frequencyScore(activeReports: number): number {
-  return Math.min(100, Math.max(0, activeReports - 1) * 25);
+  return Math.min(100, Math.max(0, activeReports - 1) * 20);
 }
 
 /**

@@ -56,13 +56,10 @@ class RoomDraftRepository @Inject constructor(
         )
 
     override suspend fun dueForSync(now: Long, limit: Int, maxAttempts: Int): List<ReportDraft> {
-        val rows = dao.dueForSync(
-            statuses = listOf(DraftStatus.QUEUED.name, DraftStatus.RETRYABLE.name),
-            now = now,
-            limit = limit,
-        )
-        return rows.filter { it.attempts < maxAttempts }.map(DraftMapping::toDomain)
+        return dao.dueForSync(now, now - 5 * 60_000, limit, maxAttempts).map(DraftMapping::toDomain)
     }
+
+    override suspend fun hasRetryableWork(maxAttempts: Int): Boolean = dao.hasRetryableWork(maxAttempts)
 
     override suspend fun syncedOlderThan(before: Long): List<ReportDraft> =
         dao.syncedOlderThan(DraftStatus.SYNCED.name, before).map(DraftMapping::toDomain)

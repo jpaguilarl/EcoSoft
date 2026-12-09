@@ -40,7 +40,7 @@ Si abres el proyecto desde Android Studio (`android/` como raíz), Studio crea
 | `sdk.dir` | Ruta del Android SDK | obligatorio |
 | `BASE_URL_DEBUG` | API desde debug (emulador → `10.0.2.2`) | `http://10.0.2.2:3000/v1` |
 | `BASE_URL` | API de release (solo HTTPS) | `https://api.ecosoft.example/v1` |
-| `GOOGLE_WEB_CLIENT_ID` | Audience de los ID tokens de Google | vacío (botón oculto) |
+| `GOOGLE_WEB_CLIENT_ID` | ID del cliente OAuth web para Google Sign-In | vacío (se consulta en la API) |
 | `DEFAULT_MAP_LAT/LNG/ZOOM` | Cámara inicial del mapa sin GPS | `-12.0535`, `-77.0872`, `13` |
 | `KEYSTORE_FILE` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD` | Firma release (D9) | vacío (APK sin firmar) |
 
@@ -88,8 +88,8 @@ Build de release (firmado si configuraste el keystore):
 - **Tokens:** access en memoria (nunca en disco); refresh cifrado AES-GCM con
   clave de AndroidKeyStore en DataStore; rotación transparente ante 401
   (single-flight); reuso/expiración borra la sesión y vuelve a Login.
-- **Google Sign-In:** botón visible solo con `GOOGLE_WEB_CLIENT_ID` configurado
-  (Credential Manager, sin `play-services-auth`).
+- **Google Sign-In:** Credential Manager usa el ID web de la compilación si
+  está configurado. Si está vacío, el botón consulta `GET /v1/auth/providers`.
 - Deep link `ecosoft://reports/{id}` recibido sin sesión se resuelve tras login.
 
 Prueba del deep link:

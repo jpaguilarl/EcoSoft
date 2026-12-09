@@ -20,6 +20,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 data class InboxUiState(
@@ -48,15 +51,12 @@ class MunicipalInboxViewModel @Inject constructor(
         InboxUiState(filters = restoreFilters()),
     )
     val state: StateFlow<InboxUiState> = _state.asStateFlow()
+    private var pageLoad: Job? = null
 
     init {
         viewModelScope.launch {
-            _state.update { current ->
-                val catalog = runCatching { catalogRepository.load() }.getOrNull()
-                current.copy(
-                    categories = catalog?.categories.orEmpty(),
-                )
-            }
+            val catalog = runCatching { catalogRepository.load() }.getOrNull()
+            _state.update { it.copy(categories = catalog?.categories.orEmpty()) }
         }
         viewModelScope.launch {
             val zones = runCatching { repository.zones() }.getOrNull().orEmpty()
@@ -67,15 +67,19 @@ class MunicipalInboxViewModel @Inject constructor(
 
     fun refresh() = loadPage(reset = true)
 
+    fun refreshOnResume() {
+        if (!_state.value.loading) refresh()
+    }
+
     fun loadMore() {
         val current = _state.value
-        if (current.loading || current.loadingMore || current.endReached) return
+        if (current.loading || current.loadingMore || current.endReached || current.error != null) return
         loadPage(reset = false)
     }
 
     private fun loadPage(reset: Boolean) {
         val current = _state.value
-        if (current.loadingMore) return
+        pageLoad?.cancel()
         _state.update {
             it.copy(
                 loading = reset,
@@ -83,11 +87,12 @@ class MunicipalInboxViewModel @Inject constructor(
                 error = if (reset) null else it.error,
             )
         }
-        viewModelScope.launch {
+        pageLoad = viewModelScope.launch {
             val page = if (reset) 1 else current.page + 1
             runCatching {
                 repository.prioritized(current.filters, page, PAGE_SIZE)
             }.onSuccess { result ->
+                ensureActive()
                 _state.update { state ->
                     val merged = if (reset) {
                         result.items
@@ -106,6 +111,8 @@ class MunicipalInboxViewModel @Inject constructor(
                     )
                 }
             }.onFailure { error ->
+                if (error is CancellationException) throw error
+                ensureActive()
                 _state.update {
                     it.copy(
                         loading = false,
@@ -118,6 +125,7 @@ class MunicipalInboxViewModel @Inject constructor(
     }
 
     fun applyFilters(filters: MunicipalFilters) {
+        if (_state.value.filters == filters && _state.value.error == null) return
         persistFilters(filters)
         _state.update { it.copy(filters = filters, items = emptyList(), page = 0, endReached = false) }
         loadPage(reset = true)

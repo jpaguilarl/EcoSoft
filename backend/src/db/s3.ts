@@ -55,6 +55,7 @@ const IDEMPOTENT_CREATE_ERRORS = new Set(['BucketAlreadyOwnedByYou', 'BucketAlre
  * "already exists" responses from MinIO/S3 are treated as success.
  */
 export async function ensureBucket(): Promise<'created' | 'exists'> {
+  if (loadConfig().storageBackend === 'postgres') return 'exists';
   const bucket = getBucketName();
   // HeadBucket first: R2 and other S3-compatible providers may not implement
   // CreateBucket through the S3 API, but a pre-created bucket must still pass.

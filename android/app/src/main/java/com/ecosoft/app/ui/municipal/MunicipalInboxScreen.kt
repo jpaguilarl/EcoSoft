@@ -4,22 +4,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,10 +30,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.ecosoft.app.core.designsystem.component.EcoCard
 import com.ecosoft.app.core.designsystem.component.EcoEmptyState
 import com.ecosoft.app.core.designsystem.component.EcoErrorState
@@ -50,6 +52,7 @@ import com.ecosoft.app.core.designsystem.theme.EcoTheme
 import com.ecosoft.app.core.designsystem.theme.EcoType
 import com.ecosoft.app.domain.model.Priority
 import com.ecosoft.app.domain.model.ReportSummary
+import com.ecosoft.app.domain.model.ReportStatus
 import com.ecosoft.app.ui.common.EcoAsyncImage
 import com.ecosoft.app.ui.common.EcoShell
 import com.ecosoft.app.ui.common.MunicipalDestinations
@@ -67,8 +70,10 @@ fun MunicipalInboxScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var filtersOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshOnResume() }
+    LaunchedEffect(state.filters) { listState.scrollToItem(0) }
 
-    LaunchedEffect(listState, state.items.size, state.endReached) {
+    LaunchedEffect(listState, state.items.size, state.loading, state.endReached) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
             .collect { last ->
                 if (last >= state.items.size - 3) viewModel.loadMore()
@@ -76,7 +81,7 @@ fun MunicipalInboxScreen(
     }
 
     EcoShell(
-        title = "Reportes priorizados",
+        title = "Inicio municipal",
         destinations = MunicipalDestinations,
         selectedRoute = selectedRoute,
         onSelect = onSelect,
@@ -92,12 +97,34 @@ fun MunicipalInboxScreen(
         },
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Text(
-                text = "${state.counts.pending} pendientes · ${state.counts.inAttention} en atención",
-                style = EcoType.bodySm,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = EcoSpacing.page, vertical = EcoSpacing.xs),
-            )
+            EcoCard(
+                modifier = Modifier.padding(horizontal = EcoSpacing.page, vertical = EcoSpacing.xs).fillMaxWidth(),
+            ) {
+                Text("Bandeja de reportes", style = EcoType.headlineMd)
+                val total = if (state.total == 1) "1 reporte" else "${state.total} reportes"
+                Text(
+                    if (state.loading) "Actualizando bandeja…" else "$total · Mayor puntaje primero",
+                    style = EcoType.bodySm,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (state.filters.fromEpochMs == null && state.filters.toEpochMs == null) {
+                    Text("Últimos 90 días", style = EcoType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                    .padding(horizontal = EcoSpacing.page),
+                horizontalArrangement = Arrangement.spacedBy(EcoSpacing.xs),
+            ) {
+                val active = setOf(ReportStatus.PENDING, ReportStatus.IN_ATTENTION)
+                val choices = listOf("Activos" to active, "Todos" to ReportStatus.entries.toSet()) +
+                    ReportStatus.entries.map { it.label to setOf(it) }
+                choices.forEach { (label, statuses) ->
+                    FilterPill(label, state.filters.statuses == statuses, {
+                        viewModel.applyFilters(state.filters.copy(statuses = statuses))
+                    })
+                }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -105,9 +132,19 @@ fun MunicipalInboxScreen(
                     .padding(horizontal = EcoSpacing.page),
                 horizontalArrangement = Arrangement.spacedBy(EcoSpacing.xs),
             ) {
-                CountPill("Alta", state.counts.high, Priority.HIGH) { viewModel.togglePriority(Priority.HIGH) }
-                CountPill("Media", state.counts.medium, Priority.MEDIUM) { viewModel.togglePriority(Priority.MEDIUM) }
-                CountPill("Baja", state.counts.low, Priority.LOW) { viewModel.togglePriority(Priority.LOW) }
+                FilterPill("Toda prioridad", state.filters.priorities.isEmpty(), {
+                    viewModel.applyFilters(state.filters.copy(priorities = emptySet()))
+                })
+                Priority.entries.forEach { priority ->
+                    val color = when (priority) {
+                        Priority.HIGH -> EcoTheme.colors.priorityHigh
+                        Priority.MEDIUM -> EcoTheme.colors.priorityMedium
+                        Priority.LOW -> EcoTheme.colors.priorityLow
+                    }
+                    FilterPill(priority.label, priority in state.filters.priorities, {
+                        viewModel.togglePriority(priority)
+                    }, indicatorColor = color)
+                }
             }
 
             when {
@@ -121,11 +158,16 @@ fun MunicipalInboxScreen(
                     modifier = Modifier.padding(EcoSpacing.page),
                 )
                 state.items.isEmpty() -> EcoEmptyState(
-                    icon = EcoIcons.Pending,
-                    title = "No hay reportes con estos filtros",
-                    body = "Prueba con otros filtros o vuelve a la bandeja completa.",
-                    ctaLabel = "Limpiar filtros",
-                    onCta = viewModel::clearFilters,
+                    icon = EcoIcons.Home,
+                    title = if (state.filters.activeCount > 0) "No hay reportes con estos filtros"
+                        else "No hay reportes activos",
+                    body = if (state.filters.activeCount > 0) "Prueba con otros filtros."
+                        else "Usa Todos para ver también los reportes resueltos.",
+                    ctaLabel = if (state.filters.activeCount > 0) "Limpiar filtros" else "Ver todos los estados",
+                    onCta = {
+                        if (state.filters.activeCount > 0) viewModel.clearFilters()
+                        else viewModel.applyFilters(state.filters.copy(statuses = ReportStatus.entries.toSet()))
+                    },
                     modifier = Modifier.padding(top = EcoSpacing.lg),
                 )
                 else -> LazyColumn(
@@ -178,36 +220,26 @@ fun MunicipalInboxScreen(
 }
 
 @Composable
-private fun CountPill(
-    label: String,
-    count: Int,
-    priority: Priority,
-    onClick: () -> Unit,
-) {
-    val selected = false
-    FilterPill(label = "$label $count", selected = selected, onClick = onClick)
-}
-
-@Composable
 private fun PrioritizedCard(report: ReportSummary, onClick: () -> Unit) {
     EcoCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ScoreBadge(report)
-            Spacer(Modifier.width(EcoSpacing.md))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(EcoSpacing.sm),
+        ) {
             EcoAsyncImage(
                 model = report.thumbUrl,
                 contentDescription = "Foto del reporte de ${report.category.name}",
                 modifier = Modifier
                     .size(72.dp)
+                    .clip(EcoShape.md)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh, EcoShape.md),
             )
-            Spacer(Modifier.width(EcoSpacing.md))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = report.category.name,
                     style = EcoType.titleMd,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
@@ -216,17 +248,23 @@ private fun PrioritizedCard(report: ReportSummary, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            Icon(EcoIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         }
-        Row(
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = EcoSpacing.xs),
             horizontalArrangement = Arrangement.spacedBy(EcoSpacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(EcoSpacing.xs),
         ) {
             PriorityChip(report.priority)
             StatusChip(report.status)
         }
+        Text(
+            "Puntaje ${report.priorityScore.roundToInt()} de 100",
+            style = EcoType.bodySm,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         report.nearestZone?.let { zone ->
             Text(
                 text = zone.distanceToEdgeM?.let {
@@ -245,28 +283,5 @@ private fun PrioritizedCard(report: ReportSummary, onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-    }
-}
-
-@Composable
-private fun ScoreBadge(report: ReportSummary) {
-    val (background, content) = when (report.priority) {
-        Priority.HIGH -> MaterialTheme.colorScheme.errorContainer to
-            MaterialTheme.colorScheme.onErrorContainer
-        Priority.MEDIUM -> MaterialTheme.colorScheme.tertiaryContainer to
-            MaterialTheme.colorScheme.onTertiaryContainer
-        Priority.LOW -> EcoTheme.colors.successContainer to EcoTheme.colors.onSuccessContainer
-    }
-    Box(
-        modifier = Modifier
-            .size(44.dp)
-            .background(background, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = report.priorityScore.roundToInt().toString(),
-            style = EcoType.labelLg,
-            color = content,
-        )
     }
 }

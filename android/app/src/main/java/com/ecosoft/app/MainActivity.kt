@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
-import com.ecosoft.app.core.designsystem.theme.EcoTheme
+import com.ecosoft.app.core.designsystem.theme.EcoAppAppearance
 import com.ecosoft.app.core.navigation.Destinations
 import com.ecosoft.app.core.navigation.EcoNavHost
 import com.ecosoft.app.core.session.SessionManager
@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         captureDeepLink(intent)
         setContent {
-            EcoTheme {
+            EcoAppAppearance {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.surface,

@@ -14,6 +14,7 @@ import com.ecosoft.app.core.network.dto.toDomain
 import com.ecosoft.app.core.session.SessionManager
 import com.ecosoft.app.domain.model.User
 import com.ecosoft.app.domain.repository.AuthRepository
+import com.ecosoft.app.domain.repository.RegistrationForm
 import java.io.IOException
 import java.util.concurrent.TimeoutException
 import kotlinx.serialization.json.Json
@@ -43,9 +44,23 @@ class AuthRepositoryImpl @Inject constructor(
         handleSessionResponse(response)
     }
 
+    override suspend fun register(email: String, password: String, displayName: String, form: RegistrationForm): User =
+        withErrorMapping {
+            handleSessionResponse(api.register(RegisterRequest(
+                email.trim(), password, displayName.trim(), acceptedPrivacy = true,
+                firstName = form.firstName.trim(), lastName = form.lastName.trim(),
+                birthDate = form.birthDate.toString(), acceptedTerms = form.acceptedTerms,
+            )))
+        }
+
     override suspend fun loginWithGoogle(idToken: String): User = withErrorMapping {
         val response = api.google(GoogleAuthRequest(idToken))
         handleSessionResponse(response)
+    }
+
+    override suspend fun googleClientId(): String? = withErrorMapping {
+        val response = api.providers()
+        if (response.code() == 404) null else requireBody(response).googleWebClientId
     }
 
     override suspend fun logout() {

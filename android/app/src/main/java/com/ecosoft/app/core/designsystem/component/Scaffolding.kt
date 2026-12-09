@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
 import com.ecosoft.app.core.designsystem.theme.EcoShape
 import com.ecosoft.app.core.designsystem.theme.EcoSpacing
 import com.ecosoft.app.core.designsystem.theme.EcoType
@@ -42,6 +43,7 @@ fun EcoTopBar(
     navigationIcon: ImageVector? = null,
     navigationContentDescription: String = "Volver",
     onNavigationClick: (() -> Unit)? = null,
+    showBrand: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Surface(color = MaterialTheme.colorScheme.surface, modifier = modifier.fillMaxWidth()) {
@@ -61,6 +63,10 @@ fun EcoTopBar(
                     )
                 }
             } else {
+                Spacer(Modifier.width(EcoSpacing.sm))
+            }
+            if (showBrand) {
+                EcoLogo(Modifier.size(40.dp), description = null)
                 Spacer(Modifier.width(EcoSpacing.sm))
             }
             Text(
@@ -86,7 +92,7 @@ data class EcoBottomDestination(
     val icon: ImageVector,
 )
 
-/** Exactly three destinations, 80 dp high, active pill in primary-container. */
+/** Bottom navigation with a stacked icon and label for each destination. */
 @Composable
 fun EcoBottomBar(
     destinations: List<EcoBottomDestination>,
@@ -94,10 +100,9 @@ fun EcoBottomBar(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    require(destinations.size == 3) { "EcoBottomBar always shows exactly three destinations" }
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(
             modifier = Modifier
@@ -119,7 +124,7 @@ fun EcoBottomBar(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    val contentColor: Color = if (selected) {
+                    val contentColor = if (selected) {
                         MaterialTheme.colorScheme.onPrimaryContainer
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
@@ -128,13 +133,13 @@ fun EcoBottomBar(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Row(
+                        Box(
                             modifier = Modifier
                                 .then(
                                     if (selected) {
                                         Modifier
                                             .background(
-                                                MaterialTheme.colorScheme.primaryContainer,
+                                                MaterialTheme.colorScheme.tertiary,
                                                 EcoShape.full,
                                             )
                                             .padding(horizontal = 14.dp, vertical = 4.dp)
@@ -142,21 +147,24 @@ fun EcoBottomBar(
                                         Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
                                     },
                                 ),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 imageVector = destination.icon,
                                 contentDescription = null,
                                 modifier = Modifier.size(20.dp),
-                                tint = contentColor,
-                            )
-                            Text(
-                                text = destination.label,
-                                style = EcoType.labelSm,
-                                color = contentColor,
+                                tint = if (selected) MaterialTheme.colorScheme.onTertiary else contentColor,
                             )
                         }
+                        Text(
+                            text = destination.label,
+                            style = EcoType.labelSm,
+                            color = contentColor,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 2.dp),
+                        )
                     }
                 }
             }

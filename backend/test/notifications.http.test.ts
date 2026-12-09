@@ -250,7 +250,16 @@ async function tokenFor(app: ReturnType<typeof createApp>) {
   const email = `ana-${randomUUID()}@example.com`;
   const response = await request(app)
     .post('/v1/auth/register')
-    .send({ email, password: 'unaClaveLarga1', displayName: 'Ana', acceptedPrivacy: true })
+    .send({
+      email,
+      password: 'unaClaveLarga1',
+      displayName: 'Ana',
+      firstName: 'Ana',
+      lastName: 'García',
+      birthDate: '2000-01-01',
+      acceptedTerms: true,
+      acceptedPrivacy: true,
+    })
     .expect(201);
   return { token: response.body.accessToken as string, userId: response.body.user.id as string };
 }

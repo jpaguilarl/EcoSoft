@@ -76,7 +76,7 @@ class MlKitImageLabelerClient @Inject constructor(
     }
 
     private companion object {
-        const val TIMEOUT_MS = 8_000L
+        const val TIMEOUT_MS = 3_000L
         const val MIN_CONFIDENCE = 0.55f
         const val MAX_LABELS = 5
     }

@@ -97,6 +97,11 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
 
   const router = Router();
 
+  router.get('/auth/providers', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ googleWebClientId: deps.googleWebClientId || null });
+  });
+
   router.post('/auth/register', async (req, res) => {
     rejectWhenLimited(
       res,
@@ -114,8 +119,32 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
         },
       );
     }
+    const dateParts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Lima',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date());
+    const year = Number(dateParts.find((part) => part.type === 'year')!.value);
+    const month = dateParts.find((part) => part.type === 'month')!.value;
+    const day = dateParts.find((part) => part.type === 'day')!.value;
+    if (body.birthDate > `${year - 14}-${month}-${day}`) {
+      throw new AppError('VALIDATION_ERROR', 'Debes tener al menos 14 años.', {
+        status: 422,
+        errors: [{ path: 'birthDate', message: 'Debe tener al menos 14 años.' }],
+      });
+    }
+    if (!body.acceptedTerms) {
+      throw new AppError('VALIDATION_ERROR', 'Acepta las normas de convivencia.', {
+        status: 422,
+        errors: [{ path: 'acceptedTerms', message: 'Debe ser aceptado.' }],
+      });
+    }
+    const displayName = `${body.firstName} ${body.lastName}`;
+    if (displayName.length > 80)
+      throw new AppError('VALIDATION_ERROR', 'Tu nombre completo supera los 80 caracteres.');
     const session: SessionResponse = await service.register(
-      { email: body.email, password: body.password, displayName: body.displayName },
+      { email: body.email, password: body.password, displayName },
       { userAgent: userAgentOf(req) },
     );
     res.status(201).json(session);

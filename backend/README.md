@@ -109,39 +109,39 @@ or pre-deploy command). Account deletion is documented in the OpenAPI path
 Copy `.env.example` to `.env`. The process fails fast with a readable message if
 anything required is missing or invalid; secret values never appear in errors.
 
-| Variable                              | Required | Default                 | Notes                                                                                   |
-| ------------------------------------- | -------- | ----------------------- | --------------------------------------------------------------------------------------- |
-| `NODE_ENV`                            | no       | `development`           | `development`, `test`, `production`.                                                    |
-| `PORT`                                | no       | `3000`                  | HTTP port.                                                                              |
-| `DATABASE_URL`                        | **yes**  | —                       | `postgres://` or `postgresql://` URL.                                                   |
-| `JWT_SECRET`                          | **yes**  | —                       | Minimum 32 characters.                                                                  |
-| `S3_ENDPOINT`                         | **yes**  | —                       | MinIO locally, R2/S3 in production.                                                     |
-| `S3_REGION`                           | no       | `us-east-1`             |                                                                                         |
-| `S3_ACCESS_KEY`                       | **yes**  | —                       |                                                                                         |
-| `S3_SECRET_KEY`                       | **yes**  | —                       |                                                                                         |
-| `S3_BUCKET`                           | **yes**  | —                       | `ecosoft-dev` locally.                                                                  |
-| `PUBLIC_BASE_URL`                     | no       | `http://localhost:3000` | OpenAPI `servers[].url`; no trailing slash.                                             |
-| `LOG_LEVEL`                           | no       | `info`                  | `trace`…`fatal`, or `silent`.                                                           |
-| `CORS_ORIGINS`                        | no       | `http://localhost:3000` | Comma-separated allowlist; `*` is rejected.                                             |
-| `GOOGLE_WEB_CLIENT_ID`                | no       | _(empty)_               | Google OAuth **Web** client ID used to verify ID tokens. Empty disables Google sign-in. |
-| `PRIORITY_W_SEVERITY`                 | no       | `0.35`                  | Priority weight. All four weights must sum to 1.0 (±1e-9).                              |
-| `PRIORITY_W_TYPE`                     | no       | `0.25`                  | Weight of the category `type_weight`.                                                   |
-| `PRIORITY_W_PROXIMITY`                | no       | `0.25`                  | Weight of the nearest sensitive zone.                                                   |
-| `PRIORITY_W_FREQUENCY`                | no       | `0.15`                  | Weight of recurrence.                                                                   |
-| `PRIORITY_RADIUS_M`                   | no       | `75`                    | Frequency radius (metres).                                                              |
-| `PRIORITY_WINDOW_DAYS`                | no       | `30`                    | Frequency window (days).                                                                |
-| `PRIORITY_ZONE_INFLUENCE_M`           | no       | `500`                   | Zone influence beyond its edge (metres).                                                |
-| `PRIORITY_ALTA_MIN`                   | no       | `70`                    | Score ≥ this → `alta` (must exceed `MEDIA_MIN`).                                        |
-| `PRIORITY_MEDIA_MIN`                  | no       | `40`                    | Score ≥ this → `media`.                                                                 |
-| `PRIORITY_TYPE_ALTA_MIN`              | no       | `80`                    | Catalog reference priority: type_weight ≥ this → `alta` (RF-10a).                       |
-| `PRIORITY_TYPE_MEDIA_MIN`             | no       | `55`                    | Catalog reference priority: type_weight ≥ this → `media`.                               |
-| `PRIORITY_HAZARD_FLOOR`               | no       | `media`                 | `media` raises a low-severity `peligroso` report to the media floor.                    |
-| `PRIORITY_CONFIG_VERSION`             | no       | `2`                     | Stored in every breakdown; bump when weights/type catalog change.                       |
-| `SEED_CENTER_LAT` / `SEED_CENTER_LNG` | no       | `4.7110` / `-74.0721`   | Demo zone/report center (Bogotá). Seed only.                                            |
-| `DEMO_CITIZEN_PASSWORD`               | no       | `EcoSoft123!`           | Password for `test@ecosoft.local` when running `db:seed` (≥ 8 characters).               |
-| `DEMO_MUNICIPAL_PASSWORD`             | no       | `EcoSoft123!`           | Password for `entidad@ecosoft.local` when running `db:seed`.                             |
+| Variable                              | Required | Default                 | Notes                                                                                    |
+| ------------------------------------- | -------- | ----------------------- | ---------------------------------------------------------------------------------------- |
+| `NODE_ENV`                            | no       | `development`           | `development`, `test`, `production`.                                                     |
+| `PORT`                                | no       | `3000`                  | HTTP port.                                                                               |
+| `DATABASE_URL`                        | **yes**  | —                       | `postgres://` or `postgresql://` URL.                                                    |
+| `JWT_SECRET`                          | **yes**  | —                       | Minimum 32 characters.                                                                   |
+| `S3_ENDPOINT`                         | **yes**  | —                       | MinIO locally, R2/S3 in production.                                                      |
+| `S3_REGION`                           | no       | `us-east-1`             |                                                                                          |
+| `S3_ACCESS_KEY`                       | **yes**  | —                       |                                                                                          |
+| `S3_SECRET_KEY`                       | **yes**  | —                       |                                                                                          |
+| `S3_BUCKET`                           | **yes**  | —                       | `ecosoft-dev` locally.                                                                   |
+| `PUBLIC_BASE_URL`                     | no       | `http://localhost:3000` | OpenAPI `servers[].url`; no trailing slash.                                              |
+| `LOG_LEVEL`                           | no       | `info`                  | `trace`…`fatal`, or `silent`.                                                            |
+| `CORS_ORIGINS`                        | no       | `http://localhost:3000` | Comma-separated allowlist; `*` is rejected.                                              |
+| `GOOGLE_WEB_CLIENT_ID`                | no       | _(empty)_               | Google OAuth **Web** client ID used to verify ID tokens. Empty disables Google sign-in.  |
+| `PRIORITY_W_SEVERITY`                 | no       | `0.35`                  | Priority weight. All four weights must sum to 1.0 (±1e-9).                               |
+| `PRIORITY_W_TYPE`                     | no       | `0.25`                  | Weight of the category `type_weight`.                                                    |
+| `PRIORITY_W_PROXIMITY`                | no       | `0.25`                  | Weight of the nearest sensitive zone.                                                    |
+| `PRIORITY_W_FREQUENCY`                | no       | `0.15`                  | Weight of recurrence.                                                                    |
+| `PRIORITY_RADIUS_M`                   | no       | `75`                    | Frequency radius (metres).                                                               |
+| `PRIORITY_WINDOW_DAYS`                | no       | `30`                    | Frequency window (days).                                                                 |
+| `PRIORITY_ZONE_INFLUENCE_M`           | no       | `500`                   | Zone influence beyond its edge (metres).                                                 |
+| `PRIORITY_ALTA_MIN`                   | no       | `70`                    | Score ≥ this → `alta` (must exceed `MEDIA_MIN`).                                         |
+| `PRIORITY_MEDIA_MIN`                  | no       | `40`                    | Score ≥ this → `media`.                                                                  |
+| `PRIORITY_TYPE_ALTA_MIN`              | no       | `80`                    | Catalog reference priority: type_weight ≥ this → `alta` (RF-10a).                        |
+| `PRIORITY_TYPE_MEDIA_MIN`             | no       | `55`                    | Catalog reference priority: type_weight ≥ this → `media`.                                |
+| `PRIORITY_HAZARD_FLOOR`               | no       | `media`                 | `media` raises a low-severity `peligroso` report to the media floor.                     |
+| `PRIORITY_CONFIG_VERSION`             | no       | `2`                     | Stored in every breakdown; bump when weights/type catalog change.                        |
+| `SEED_CENTER_LAT` / `SEED_CENTER_LNG` | no       | `4.7110` / `-74.0721`   | Demo zone/report center (Bogotá). Seed only.                                             |
+| `DEMO_CITIZEN_PASSWORD`               | no       | _(random)_              | Password for `test@ecosoft.local` when running `db:seed` (≥ 8 characters).               |
+| `DEMO_MUNICIPAL_PASSWORD`             | no       | _(random)_              | Password for `entidad@ecosoft.local` when running `db:seed`.                             |
 | `PUSH_DISABLED`                       | no       | `false`                 | `true` drains the notification outbox without calling FCM; the in-app inbox still works. |
-| `FIREBASE_SERVICE_ACCOUNT_JSON`       | no       | _(empty)_               | Firebase service-account JSON (raw or base64). Empty disables real push.                |
+| `FIREBASE_SERVICE_ACCOUNT_JSON`       | no       | _(empty)_               | Firebase service-account JSON (raw or base64). Empty disables real push.                 |
 
 Compose also reads `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`,
 `POSTGRES_PORT`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_PORT`,
@@ -297,7 +297,7 @@ curl -i -X POST http://localhost:3000/v1/auth/register \
 # Login (seeded user)
 curl -s -X POST http://localhost:3000/v1/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"email":"test@ecosoft.local","password":"EcoSoft123!"}'
+  -d '{"email":"test@ecosoft.local","password":"<your chosen test password>"}'
 
 # Refresh (rotate) — use the refreshToken from the previous response
 curl -s -X POST http://localhost:3000/v1/auth/refresh \
@@ -477,7 +477,7 @@ prefix outside `reports/`.
   70, `sanitarios` 65, `organicos` 60, `mixtos` 55, `plasticos` 40, `vidrio`
   35, `metales` 30, `textiles_madera` 25, `papel` 20 — with descriptions,
   examples, Material Symbol icon and handling notes.
-- 2 users (password `EcoSoft123!`):
+- Two demo users. Configure passwords before seeding to sign in. Unset values generate random passwords for new users.
   - `test@ecosoft.local` → role `citizen`
   - `entidad@ecosoft.local` → role `municipal`
 - Demo data (only when the marker zone “Colegio San José (demo)” is absent):

@@ -8,6 +8,10 @@ data class RegisterRequest(
     val password: String,
     val displayName: String,
     val acceptedPrivacy: Boolean,
+    val firstName: String? = null,
+    val lastName: String? = null,
+    val birthDate: String? = null,
+    val acceptedTerms: Boolean? = null,
 )
 
 @Serializable

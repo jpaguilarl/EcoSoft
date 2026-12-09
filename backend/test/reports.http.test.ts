@@ -1,10 +1,63 @@
 import { Readable } from 'node:stream';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AppError } from '../src/lib/http-error.js';
 import { CITIZEN_ID, buildReportsHarness, sampleReport } from './fixtures/reports.js';
 
 const CLIENT_UUID = '11111111-1111-4111-8111-111111111111';
+
+describe('contextual assistant', () => {
+  it('keeps the local answer available when the optional provider is disabled', async () => {
+    vi.stubEnv('GEMINI_API_KEY', '');
+    try {
+      const { app, citizenToken } = await buildReportsHarness();
+      const payload = {
+        topic: 'severity',
+        guidance: 'Elige la severidad según el riesgo observado.',
+      };
+      await request(app).post('/v1/reports/assistant').send(payload).expect(401);
+      const response = await request(app)
+        .post('/v1/reports/assistant')
+        .set('Authorization', `Bearer ${citizenToken}`)
+        .send(payload)
+        .expect(200);
+      expect(response.body).toEqual({ answer: null });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('passes only the approved context and reads the provider response', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'test-key');
+    vi.stubEnv('GEMINI_MODEL', 'gemini-test');
+    const provider = vi.fn(async () =>
+      Response.json({
+        candidates: [{ content: { parts: [{ text: 'Describe el riesgo que observas.' }] } }],
+      }),
+    );
+    vi.stubGlobal('fetch', provider);
+    try {
+      const { app, citizenToken } = await buildReportsHarness();
+      const payload = {
+        topic: 'severity',
+        guidance: 'Elige la severidad según el riesgo observado.',
+      };
+      const response = await request(app)
+        .post('/v1/reports/assistant')
+        .set('Authorization', `Bearer ${citizenToken}`)
+        .send(payload)
+        .expect(200);
+      expect(response.body).toEqual({ answer: 'Describe el riesgo que observas.' });
+      expect(provider).toHaveBeenCalledWith(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent',
+        expect.objectContaining({ body: expect.stringContaining('riesgo observado') }),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+});
 
 function validBody(): Record<string, unknown> {
   return {
@@ -77,15 +130,19 @@ describe('D3 authorization guards', () => {
       .expect(403);
   });
 
-  it('allows municipal users to read the catalog and create zones', async () => {
-    const { app, municipalToken } = await buildReportsHarness();
+  it('allows municipal users to read the catalog and reserves zone creation for admins', async () => {
+    const { app, municipalToken, adminToken } = await buildReportsHarness();
     await request(app)
       .get('/v1/categories')
       .set('Authorization', `Bearer ${municipalToken}`)
       .expect(200);
-    const created = await request(app)
+    await request(app)
       .post('/v1/zones')
       .set('Authorization', `Bearer ${municipalToken}`)
+      .expect(403);
+    const created = await request(app)
+      .post('/v1/zones')
+      .set('Authorization', `Bearer ${adminToken}`)
       .send({
         name: 'Colegio San José',
         type: 'colegio',
@@ -519,7 +576,7 @@ describe('D7 prioritized inbox', () => {
       to: '2026-02-01T00:00:00.000Z',
       page: 2,
       pageSize: 10,
-      zoneInfluenceM: 500,
+      zoneInfluenceM: 300,
     });
   });
 

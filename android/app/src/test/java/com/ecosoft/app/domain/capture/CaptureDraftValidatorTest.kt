@@ -47,7 +47,7 @@ class CaptureDraftValidatorTest {
     @Test
     fun `location is required`() {
         assertEquals(
-            "Necesitamos tu ubicación para priorizar el reporte",
+            "Marca en el mapa el lugar del reporte",
             CaptureDraftValidator.firstError(draft(latitude = null, longitude = null)),
         )
     }

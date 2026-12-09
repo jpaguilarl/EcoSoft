@@ -45,11 +45,14 @@ class TokenAuthenticator @Inject constructor(
     override fun authenticate(route: Route?, response: Response): Request? {
         if (response.request.header(HEADER_SKIP_AUTH) != null) return null
         // Only the API host is refreshed; never foreign hosts.
-        if (!response.request.url.host.endsWith(baseUrlProvider.host())) return null
+        if (response.request.url.host != baseUrlProvider.host()) return null
+        if (response.priorResponse?.code == 401) return null
+        val owner = response.request.tag(AuthRequestOwner::class.java)?.id
 
-        val refreshToken = runBlocking { sessionStore.readRefreshToken() } ?: return null
         val fresh = runBlocking {
             mutex.withLock {
+                if (owner != null && owner != sessionManager.currentUser.value?.id) return@withLock null
+                val refreshToken = sessionStore.readRefreshToken() ?: return@withLock null
                 // Another thread may have refreshed while we waited.
                 val current = sessionManager.accessTokenOrNull
                 if (current != null && current != response.request.header("Authorization")?.removePrefix("Bearer ")) {
@@ -57,10 +60,7 @@ class TokenAuthenticator @Inject constructor(
                 }
                 refreshBlocking(refreshToken)
             }
-        } ?: run {
-            runBlocking { sessionManager.logout() }
-            return null
-        }
+        } ?: return null
 
         return response.request.newBuilder()
             .header("Authorization", "Bearer $fresh")
@@ -79,12 +79,17 @@ class TokenAuthenticator @Inject constructor(
             .build()
         refreshClient.newCall(request).execute().use { raw ->
             val payload = raw.body?.string().orEmpty()
-            if (!raw.isSuccessful) return null
+            if (!raw.isSuccessful) {
+                if (raw.code == 400 || raw.code == 401 || raw.code == 403) {
+                    runBlocking { sessionManager.logout(expectedRefreshToken = refreshToken) }
+                }
+                return null
+            }
             val session = json.decodeFromString(
                 com.ecosoft.app.core.network.dto.AuthSessionDto.serializer(),
                 payload,
             )
-            runBlocking {
+            val applied = runBlocking {
                 sessionManager.onSessionPayload(
                     accessToken = session.accessToken,
                     refreshToken = session.refreshToken,
@@ -93,9 +98,10 @@ class TokenAuthenticator @Inject constructor(
                         com.ecosoft.app.core.network.dto.UserDto.serializer(),
                         session.user,
                     ),
+                    expectedRefreshToken = refreshToken,
                 )
             }
-            session.accessToken
+            session.accessToken.takeIf { applied }
         }
     }.getOrNull()
 }

@@ -2,6 +2,8 @@ package com.ecosoft.app.ui.auth
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +21,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -45,6 +55,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.ecosoft.app.R
 import com.ecosoft.app.core.designsystem.component.EcoPrimaryButton
+import com.ecosoft.app.core.designsystem.component.EcoCard
+import com.ecosoft.app.core.designsystem.component.EcoLogo
+import com.ecosoft.app.core.designsystem.component.EcoSecondaryButton
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import com.ecosoft.app.core.designsystem.component.EcoTextAction
 import com.ecosoft.app.core.designsystem.component.EcoTextField
 import com.ecosoft.app.core.designsystem.icon.EcoIcons
@@ -56,6 +73,7 @@ import com.ecosoft.app.core.designsystem.theme.EcoType
  * Registro (D2-T10): nombre, correo, contraseña con checklist en vivo,
  * confirmación y consentimiento. Al éxito navega directo al shell de ciudadano.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RegisterScreen(
     onBackToLogin: () -> Unit,
@@ -63,6 +81,8 @@ fun RegisterScreen(
     viewModel: RegisterViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
+    var showBirthDate by remember { mutableStateOf(false) }
+    var showTerms by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val keyboard = LocalSoftwareKeyboardController.current
 
@@ -76,6 +96,8 @@ fun RegisterScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .statusBarsPadding()
             .imePadding(),
     ) {
         Column(
@@ -85,6 +107,8 @@ fun RegisterScreen(
                 .padding(horizontal = EcoSpacing.page, vertical = EcoSpacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            EcoLogo(Modifier.size(88.dp))
+            Spacer(Modifier.height(EcoSpacing.sm))
             Text(
                 text = "Crear cuenta",
                 style = EcoType.headlineLg,
@@ -92,7 +116,7 @@ fun RegisterScreen(
             )
             Spacer(Modifier.height(EcoSpacing.sm))
             Text(
-                text = "Tu reporte ayuda a mantener la ciudad limpia.",
+                text = "Crea tu perfil para reportar y seguir tus incidencias.",
                 style = EcoType.bodyMd,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -105,6 +129,9 @@ fun RegisterScreen(
                     .widthIn(max = 480.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                EcoCard(modifier = Modifier.fillMaxWidth()) {
+                    Text("Tus datos", style = EcoType.titleMd)
+                    Spacer(Modifier.height(EcoSpacing.sm))
                 EcoTextField(
                     value = state.displayName,
                     onValueChange = viewModel::onDisplayNameChange,
@@ -114,6 +141,17 @@ fun RegisterScreen(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Spacer(Modifier.height(EcoSpacing.sm))
+                EcoTextField(
+                    value = state.lastName,
+                    onValueChange = viewModel::onLastNameChange,
+                    label = "Apellidos",
+                    isError = state.lastNameError != null,
+                    errorMessage = state.lastNameError,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(EcoSpacing.sm))
                 EcoTextField(
                     value = state.email,
                     onValueChange = viewModel::onEmailChange,
@@ -126,6 +164,23 @@ fun RegisterScreen(
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                    Spacer(Modifier.height(EcoSpacing.sm))
+                    EcoSecondaryButton(
+                        text = state.birthDate?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))?.let {
+                            "Fecha de nacimiento · $it"
+                        } ?: "Seleccionar fecha de nacimiento",
+                        onClick = { showBirthDate = true },
+                        icon = EcoIcons.Schedule,
+                        fullWidth = true,
+                    )
+                    Text(
+                        state.birthDateError ?: "La fecha se usa para comprobar que tienes 14 años o más.",
+                        style = EcoType.bodySm,
+                    )
+                }
+                EcoCard(modifier = Modifier.fillMaxWidth()) {
+                Text("Protege tu cuenta", style = EcoType.titleMd)
+                Spacer(Modifier.height(EcoSpacing.sm))
                 EcoTextField(
                     value = state.password,
                     onValueChange = viewModel::onPasswordChange,
@@ -146,7 +201,9 @@ fun RegisterScreen(
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Spacer(Modifier.height(EcoSpacing.xs))
                 PasswordChecklist(state.checklist)
+                Spacer(Modifier.height(EcoSpacing.sm))
                 EcoTextField(
                     value = state.confirm,
                     onValueChange = viewModel::onConfirmChange,
@@ -166,6 +223,7 @@ fun RegisterScreen(
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                }
 
                 Row(
                     modifier = Modifier
@@ -188,9 +246,14 @@ fun RegisterScreen(
                     )
                 }
                 EcoTextAction(
-                    text = "Leer la política de privacidad",
+                    text = "Leer el aviso de privacidad",
                     onClick = onOpenPrivacy,
                 )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = state.acceptedTerms, onCheckedChange = viewModel::onAcceptTerms)
+                    Text("Acepto las normas de convivencia", style = EcoType.bodySm)
+                }
+                EcoTextAction("Leer las normas de convivencia", { showTerms = true })
 
                 EcoPrimaryButton(
                     text = "Crear cuenta",
@@ -199,7 +262,7 @@ fun RegisterScreen(
                         viewModel.submit()
                     },
                     loading = state.loading,
-                    enabled = state.acceptedPrivacy,
+                    enabled = state.canSubmit,
                     fullWidth = true,
                 )
                 Row(
@@ -217,6 +280,42 @@ fun RegisterScreen(
                 .navigationBarsPadding(),
         )
     }
+    if (showBirthDate) {
+        val today = LocalDate.now(java.time.ZoneId.of("America/Lima"))
+        val datePicker = rememberDatePickerState(
+            initialSelectedDateMillis = state.birthDate?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
+            initialDisplayedMonthMillis = (state.birthDate ?: today.minusYears(14)).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            yearRange = (today.year - 120)..today.year,
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                    Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate() <= today
+            },
+        )
+        DatePickerDialog(
+            onDismissRequest = { showBirthDate = false },
+            confirmButton = {
+                EcoTextAction(
+                    "Confirmar",
+                    {
+                        datePicker.selectedDateMillis?.let {
+                            viewModel.onBirthDateChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate())
+                        }
+                        showBirthDate = false
+                    },
+                    enabled = datePicker.selectedDateMillis != null,
+                )
+            },
+            dismissButton = { EcoTextAction("Cancelar", { showBirthDate = false }) },
+        ) { DatePicker(state = datePicker) }
+    }
+    if (showTerms) {
+        AlertDialog(
+            onDismissRequest = { showTerms = false },
+            title = { Text("Normas de convivencia") },
+            text = { Text("Envía reportes reales sobre residuos en espacios públicos. Evita duplicar incidentes y publicar rostros, identificaciones o información privada. Escribe con respeto y señala el lugar donde están los residuos.") },
+            confirmButton = { EcoTextAction("Entendido", { showTerms = false }) },
+        )
+    }
 }
 
 @Composable
@@ -229,7 +328,7 @@ private fun PasswordChecklist(checks: com.ecosoft.app.domain.validation.Password
             .padding(horizontal = EcoSpacing.sm),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        CheckRow("Al menos 10 caracteres", checks.longEnough, successColor, pendingColor)
+        CheckRow("Al menos ${com.ecosoft.app.domain.validation.FieldValidators.MIN_PASSWORD} caracteres", checks.longEnough, successColor, pendingColor)
         CheckRow("Una letra", checks.hasLetter, successColor, pendingColor)
         CheckRow("Un número", checks.hasDigit, successColor, pendingColor)
     }

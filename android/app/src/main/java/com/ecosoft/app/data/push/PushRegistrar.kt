@@ -13,6 +13,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.flow.first
 
 /**
  * Registers/rotates the FCM token against the backend, driven by the session
@@ -46,11 +47,19 @@ class PushRegistrar @Inject constructor(
         register(user.id, force = true)
     }
 
+    suspend fun setEnabled(enabled: Boolean) {
+        tokenStore.setEnabled(enabled)
+        if (enabled) sessionManager.currentUser.value?.let { register(it.id, force = true) }
+        else unregister()
+    }
+
     private suspend fun register(userId: String, force: Boolean = false) {
+        if (!tokenStore.enabled.first()) return
         val token = currentToken() ?: return
         if (!force && lastSent?.let { it.first == userId && it.second == token } == true) return
         runCatching { repository.get().registerDevice(token) }
             .onSuccess {
+                tokenStore.save(token)
                 lastSent = userId to token
                 Log.i(TAG, "push token registered")
             }

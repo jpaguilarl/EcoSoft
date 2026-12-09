@@ -12,6 +12,7 @@ import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LocationOn
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
  */
 object EcoIcons {
     val Home: ImageVector = Icons.Rounded.Home
+    val History: ImageVector = Icons.Rounded.History
     val Map: ImageVector = Icons.Rounded.Map
     val Person: ImageVector = Icons.Rounded.Person
     val Warning: ImageVector = Icons.Rounded.Warning

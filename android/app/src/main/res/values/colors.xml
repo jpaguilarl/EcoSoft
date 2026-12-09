@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Must match DESIGN.md light.surface; window-level only. -->
-    <color name="ecosoft_surface">#F6F9F6</color>
+    <color name="ecosoft_surface">#FFFFFF</color>
 </resources>

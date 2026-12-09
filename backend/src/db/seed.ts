@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -39,7 +39,7 @@ interface UserSeed {
   readonly email: string;
   readonly displayName: string;
   readonly role: 'citizen' | 'municipal';
-  readonly password: string;
+  readonly passwordVariable: string;
 }
 
 const WASTE_STREAMS: readonly WasteStreamSeed[] = [
@@ -117,7 +117,8 @@ const CATEGORIES: readonly CategorySeed[] = [
     iconKey: 'devices',
     defaultSeverity: 3,
     typeWeight: 90,
-    handlingNote: 'No lo arrojes a la basura común. Entrégalo en un punto RAEE autorizado.',
+    handlingNote:
+      'Separa los aparatos y cables de la basura común. Llévalos a un punto de recolección de aparatos eléctricos y electrónicos.',
     sortOrder: 2,
   },
   {
@@ -245,9 +246,11 @@ const CATEGORIES: readonly CategorySeed[] = [
   },
 ];
 
-function demoPassword(variable: string, fallback: string): string {
+function demoPassword(variable: string): string {
   const value = process.env[variable]?.trim();
-  return value !== undefined && value.length >= 8 ? value : fallback;
+  if (!value) return randomBytes(24).toString('base64url');
+  if (value.length < 8) throw new Error(`${variable} must contain at least 8 characters`);
+  return value;
 }
 
 const USERS: readonly UserSeed[] = [
@@ -255,13 +258,13 @@ const USERS: readonly UserSeed[] = [
     email: 'test@ecosoft.local',
     displayName: 'Ciudadano de prueba',
     role: 'citizen',
-    password: demoPassword('DEMO_CITIZEN_PASSWORD', 'EcoSoft123!'),
+    passwordVariable: 'DEMO_CITIZEN_PASSWORD',
   },
   {
     email: 'entidad@ecosoft.local',
     displayName: 'Entidad Municipal',
     role: 'municipal',
-    password: demoPassword('DEMO_MUNICIPAL_PASSWORD', 'EcoSoft123!'),
+    passwordVariable: 'DEMO_MUNICIPAL_PASSWORD',
   },
 ];
 
@@ -604,7 +607,7 @@ export async function seedDatabase(): Promise<SeedSummary> {
         usersExisting += 1;
         continue;
       }
-      const passwordHash = await hashPassword(user.password);
+      const passwordHash = await hashPassword(demoPassword(user.passwordVariable));
       await client.query(
         `INSERT INTO users (email, password_hash, display_name, role)
          VALUES ($1, $2, $3, $4)`,
@@ -619,6 +622,13 @@ export async function seedDatabase(): Promise<SeedSummary> {
        WHERE email = ANY($1) AND NOT is_active`,
       [USERS.map((user) => user.email)],
     );
+
+    await client.query(`
+      INSERT INTO reward_products (id, name, category, cost, stock) VALUES
+        ('e5000000-0000-4000-8000-000000000001', 'Bebida de muestra (demo)', 'comida', 100, 5),
+        ('e5000000-0000-4000-8000-000000000002', 'Entrada cultural de muestra (demo)', 'entretenimiento', 200, 5)
+      ON CONFLICT (id) DO NOTHING
+    `);
 
     await client.query('COMMIT');
   } catch (error) {
@@ -765,8 +775,7 @@ if (isMainModule()) {
           summary.demoSeeded
             ? `  demo:          ${summary.demoZonesCreated} zones and ${summary.demoReportsCreated} reports created`
             : '  demo:          already present (marker zone found, nothing to do)',
-          '  credentials:   test@ecosoft.local / EcoSoft123! (citizen)',
-          '                 entidad@ecosoft.local / EcoSoft123! (municipal)',
+          '  demo accounts: test@ecosoft.local (citizen), entidad@ecosoft.local (municipal)',
         ].join('\n'),
       );
     })

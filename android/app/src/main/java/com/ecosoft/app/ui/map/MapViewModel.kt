@@ -11,14 +11,15 @@ import com.ecosoft.app.domain.map.ReportClustering
 import com.ecosoft.app.domain.model.Priority
 import com.ecosoft.app.domain.model.ReportSummary
 import com.ecosoft.app.domain.repository.ReportsQueryRepository
+import com.ecosoft.app.domain.repository.MapReportFilters
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -29,9 +30,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 data class MapUiState(
     val viewport: MapViewport = MapUiState.defaultViewport(),
     val filters: Set<Priority> = emptySet(),
+    val reportFilters: MapReportFilters = MapReportFilters(),
     val clusters: List<MapCluster> = emptyList(),
     val reports: List<ReportSummary> = emptyList(),
-    val loading: Boolean = false,
+    val loading: Boolean = true,
     val error: String? = null,
     val tooMany: Boolean = false,
     val selected: ReportSummary? = null,
@@ -39,6 +41,7 @@ data class MapUiState(
     val focus: MapFocus? = null,
     val locating: Boolean = false,
     val locationError: String? = null,
+    val userPosition: com.ecosoft.app.domain.model.GeoPoint? = null,
 ) {
     companion object {
         fun defaultViewport(): MapViewport {
@@ -68,7 +71,7 @@ data class MapFocus(val latitude: Double, val longitude: Double, val zoom: Float
  * Map data (D5-T2): debounced viewport queries, priority filters, in-memory
  * cache per bbox+filter, and grid clustering computed off the render path.
  */
-@OptIn(FlowPreview::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MapViewModel @Inject constructor(
     private val repository: ReportsQueryRepository,
@@ -82,6 +85,7 @@ class MapViewModel @Inject constructor(
 
     private val viewportFlow = MutableStateFlow(_state.value.viewport)
     private val filtersFlow = MutableStateFlow<Set<Priority>>(emptySet())
+    private val reportFiltersFlow = MutableStateFlow(MapReportFilters())
     private val cache = mutableMapOf<String, CachedResult>()
 
     /** A deep-link/report target must not be replaced by automatic centering. */
@@ -99,10 +103,14 @@ class MapViewModel @Inject constructor(
             applyFocus(lat, lng, USER_FOCUS_ZOOM)
         }
         viewModelScope.launch {
-            combine(viewportFlow, filtersFlow) { viewport, filters -> viewport to filters }.debounce(DEBOUNCE_MS)
-                .distinctUntilChanged().flatMapLatest { (viewport, filters) ->
-                    flow { emit(load(viewport, filters)) }
-                }.collect { result ->
+            combine(viewportFlow, filtersFlow, reportFiltersFlow, ::Triple)
+                .distinctUntilChanged().flatMapLatest { request ->
+                    flow {
+                        delay(DEBOUNCE_MS)
+                        emit(request to load(request.first, request.second, request.third))
+                    }
+                }.collect { (request, result) ->
+                    if (request != Triple(viewportFlow.value, filtersFlow.value, reportFiltersFlow.value)) return@collect
                     when (result) {
                         is LoadResult.Success -> _state.update {
                             it.copy(
@@ -148,13 +156,42 @@ class MapViewModel @Inject constructor(
     fun setPriorityFilter(priority: Priority) {
         val current = _state.value.filters
         val next = if (current == setOf(priority)) emptySet() else setOf(priority)
-        _state.update { it.copy(filters = next, selected = null, loading = true) }
+        if (next == current) return
+        _state.update { it.copy(filters = next, selected = null, loading = true, reports = emptyList(), clusters = emptyList()) }
         filtersFlow.value = next
     }
 
     fun clearFilters() {
-        _state.update { it.copy(filters = emptySet(), selected = null, loading = true) }
+        if (_state.value.filters.isEmpty() && _state.value.reportFilters == MapReportFilters()) return
+        _state.update { it.copy(filters = emptySet(), reportFilters = MapReportFilters(), selected = null,
+            loading = true, reports = emptyList(), clusters = emptyList()) }
         filtersFlow.value = emptySet()
+        reportFiltersFlow.value = MapReportFilters()
+    }
+
+    fun clearPriority() {
+        if (_state.value.filters.isEmpty()) return
+        _state.update { it.copy(filters = emptySet(), selected = null, loading = true,
+            reports = emptyList(), clusters = emptyList()) }
+        filtersFlow.value = emptySet()
+    }
+
+    fun applyFilters(filters: MapReportFilters, zone: com.ecosoft.app.domain.model.SensitiveZone?, priorities: Set<Priority> = _state.value.filters) {
+        if (_state.value.reportFilters != filters || _state.value.filters != priorities) {
+            _state.update { it.copy(reportFilters = filters, filters = priorities, selected = null, loading = true,
+                reports = emptyList(), clusters = emptyList()) }
+            filtersFlow.value = priorities
+            reportFiltersFlow.value = filters
+        }
+        if (zone != null) {
+            explicitFocus = true
+            _state.update { it.copy(focus = MapFocus(zone.latitude, zone.longitude, 15f)) }
+        }
+    }
+
+    fun focusReportLocation(latitude: Double, longitude: Double) {
+        explicitFocus = true
+        _state.update { it.copy(focus = MapFocus(latitude, longitude, 14f)) }
     }
 
     fun select(report: ReportSummary?) {
@@ -184,10 +221,15 @@ class MapViewModel @Inject constructor(
                 }
                 return@launch
             }
+            if (!fromUser && explicitFocus) {
+                _state.update { it.copy(locating = false, userPosition = point) }
+                return@launch
+            }
             _state.update {
                 it.copy(
                     locating = false,
                     locationError = null,
+                    userPosition = point,
                     focus = MapFocus(point.latitude, point.longitude, USER_FOCUS_ZOOM),
                     viewport = MapUiState.viewportAround(
                         point.latitude,
@@ -224,9 +266,12 @@ class MapViewModel @Inject constructor(
     private fun reloadNow() {
         val viewport = _state.value.viewport
         val filters = _state.value.filters
-        cache.remove(cacheKey(viewport, filters))
+        val reportFilters = _state.value.reportFilters
+        cache.remove(cacheKey(viewport, filters, reportFilters))
         viewModelScope.launch {
-            when (val result = load(viewport, filters, useCache = false)) {
+            val result = load(viewport, filters, reportFilters, useCache = false)
+            if (_state.value.viewport != viewport || _state.value.filters != filters || _state.value.reportFilters != reportFilters) return@launch
+            when (result) {
                 is LoadResult.Success -> _state.update {
                     it.copy(
                         reports = result.reports,
@@ -258,10 +303,11 @@ class MapViewModel @Inject constructor(
     private suspend fun load(
         viewport: MapViewport,
         filters: Set<Priority>,
+        reportFilters: MapReportFilters,
         useCache: Boolean = true,
     ): LoadResult {
         val bbox = viewport.toBbox() ?: return LoadResult.Skipped
-        val key = cacheKey(viewport, filters)
+        val key = cacheKey(viewport, filters, reportFilters)
         if (useCache) {
             cache[key]?.let { cached ->
                 return LoadResult.Success(cached.reports, cached.total, cached.tooMany)
@@ -269,7 +315,7 @@ class MapViewModel @Inject constructor(
         }
         _state.update { it.copy(loading = true, error = null) }
         return try {
-            val result = repository.mapReports(bbox, filters, MAP_PAGE_SIZE)
+            val result = repository.mapReports(bbox, filters, MAP_PAGE_SIZE, reportFilters)
             cache[key] = CachedResult(result.reports, result.total, result.tooMany)
             // Keep the cache bounded for long sessions.
             if (cache.size > MAX_CACHE_ENTRIES) cache.remove(cache.keys.first())
@@ -285,8 +331,8 @@ class MapViewModel @Inject constructor(
         }
     }
 
-    private fun cacheKey(viewport: MapViewport, filters: Set<Priority>): String =
-        "${viewport.toBbox()}|${filters.map { it.name }.sorted().joinToString(",")}"
+    private fun cacheKey(viewport: MapViewport, filters: Set<Priority>, reportFilters: MapReportFilters): String =
+        "${viewport.toBbox()}|${filters.map { it.name }.sorted().joinToString(",")}|$reportFilters"
 
     private companion object {
         const val DEBOUNCE_MS = 400L
