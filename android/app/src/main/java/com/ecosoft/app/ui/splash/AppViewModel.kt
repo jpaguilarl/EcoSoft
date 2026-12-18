@@ -48,7 +48,4 @@ class AppViewModel @Inject constructor(
 
     /** Returns and clears the pending deep-link report id, if any. */
     fun consumePendingReportId(): String? = sessionManager.consumePendingReportId()
-
-    /** Returns and clears the warm-app deep-link event, if any. */
-    fun consumeDeepLinkEvent(): String? = sessionManager.consumeDeepLinkEvent()
 }

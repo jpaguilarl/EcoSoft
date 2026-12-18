@@ -41,7 +41,12 @@ export async function loadPriorityInputs(
               ELSE ST_Distance(subject.footprint, z.footprint) END AS distance_m
      FROM reports subject CROSS JOIN sensitive_zones z
      WHERE subject.id = $1 AND z.is_active
-       AND ecosoft_zone_within(subject.footprint, z.footprint, z.center, z.radius_m, $2)
+       AND (
+         (z.footprint IS NOT NULL AND ST_DWithin(z.footprint, subject.footprint, $2))
+         OR (z.footprint IS NULL
+             AND ST_DWithin(z.center, subject.footprint, $2 + 500)
+             AND ST_DWithin(z.center, subject.footprint, $2 + z.radius_m))
+       )
      ORDER BY z.weight * (1 - (CASE WHEN z.footprint IS NULL
               THEN GREATEST(0, ST_Distance(subject.footprint, z.center) - z.radius_m)
               ELSE ST_Distance(subject.footprint, z.footprint) END) / $2) DESC, z.id

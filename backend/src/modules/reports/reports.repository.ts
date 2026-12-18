@@ -12,8 +12,12 @@ import {
   recomputeReportInTx,
 } from '../priority/priority.repository.js';
 import type { PriorityService } from '../priority/priority.service.js';
-import { enqueueStatusNotification } from '../notifications/notifications.repository.js';
-import type { StatusNotificationInput } from '../notifications/notifications.repository.js';
+import {
+  enqueueHazardNotification,
+  enqueueStatusNotification,
+  type HazardNotificationInput,
+  type StatusNotificationInput,
+} from '../notifications/notifications.repository.js';
 import {
   type AiLabel,
   type BBox,
@@ -44,6 +48,7 @@ export interface ReportListFilter {
   readonly page: number;
   readonly pageSize: number;
   readonly viewerId: string;
+  readonly districtCode?: string;
 }
 
 export interface ReportListResult {
@@ -106,6 +111,7 @@ export interface ReportsTransaction {
   updateCategory(id: string, categoryId: number): Promise<void>;
   getHistory(reportId: string): Promise<HistoryRecord[]>;
   enqueueStatusNotification(input: StatusNotificationInput): Promise<void>;
+  enqueueHazardNotification(input: HazardNotificationInput): Promise<void>;
 }
 
 export interface ReportsRepository {
@@ -359,6 +365,13 @@ function buildWhere(filter: ReportListFilter): WhereClause {
     return `$${params.length}`;
   };
 
+  if (filter.districtCode !== undefined) {
+    clauses.push(
+      'EXISTS (SELECT 1 FROM municipal_districts d WHERE d.code = ' +
+        add(filter.districtCode) +
+        ' AND ST_Intersects(d.boundary,r.footprint::geometry))',
+    );
+  }
   if (filter.bbox !== undefined) {
     const { minLng, minLat, maxLng, maxLat } = filter.bbox;
     clauses.push(
@@ -591,6 +604,9 @@ export class PgReportsRepository implements ReportsRepository {
         getHistory: (reportId) => this.readHistory(client, reportId),
         enqueueStatusNotification: async (input) => {
           await enqueueStatusNotification(client, input);
+        },
+        enqueueHazardNotification: async (input) => {
+          await enqueueHazardNotification(client, input);
         },
       };
       const value = await work(tx);

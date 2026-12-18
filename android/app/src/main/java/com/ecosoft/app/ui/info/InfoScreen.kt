@@ -103,6 +103,16 @@ fun InfoScreen(
             }
 
             InfoSection(
+                icon = EcoIcons.Map,
+                title = "Lugares de reciclaje",
+                expanded = expanded == "recycling",
+                onToggle = { expanded = toggle(expanded, "recycling") },
+            ) {
+                Paragraph("Activa Reciclaje en el mapa para ver los lugares registrados. Al preparar un reporte de material aprovechable puedes consultar los lugares cercanos que aceptan ese material.")
+                Paragraph("Revisa los materiales admitidos y las indicaciones antes de ir. El personal municipal autorizado puede actualizar estos datos.")
+            }
+
+            InfoSection(
                 icon = EcoIcons.Schedule,
                 title = "Ciclo del reporte",
                 expanded = expanded == SECTION_LIFECYCLE,
@@ -197,7 +207,7 @@ private fun PriorityContent() {
     Bullet("Percepción ciudadana", "5 % · valoración de la persona que reporta.")
     Paragraph("El artículo 30 del Decreto Legislativo 1278 orienta qué se considera peligroso. Los porcentajes corresponden a la operación de EcoSoft.")
     Paragraph(
-        "El resultado se clasifica en alta (67 o más), media (desde 34 y por debajo de 67) o baja (menos de 34).",
+        "El resultado se clasifica en alta desde 67, media desde 34 y baja por debajo de 34. Un residuo peligroso queda como mínimo en prioridad media con la configuración de referencia.",
     )
     Paragraph(
         "Los pesos pueden ajustarse por configuración del servidor. El desglose " +
@@ -256,14 +266,15 @@ private fun ZonesContent() {
     Paragraph(
         "Las zonas sensibles son lugares que deben protegerse: colegios, cuerpos " +
             "de agua, centros de salud y otros receptores. La municipalidad las " +
-            "crea y ajusta sobre el mapa.",
+            "puede registrar y gestionar zonas. En los lugares cartografiados se conserva el contorno cuando está disponible. Si solo se conoce un punto, se usa un radio de referencia.",
     )
     Paragraph(
-        "Cada zona tiene un radio y un peso automático según su tipo:",
+        "Cada tipo de zona tiene un peso de referencia.",
     )
     Bullet("Cuerpo de agua", "1.0 · la influencia más alta.")
-    Bullet("Colegio y centro de salud", "0.9.")
-    Bullet("Otro receptor", "0.5.")
+    Bullet("Colegio", "0,90.")
+    Bullet("Centro de salud", "0,80.")
+    Bullet("Otro receptor", "0,60.")
     Paragraph(
         "Si el reporte cae dentro del radio de la zona o a menos de 300 m de su " +
             "borde, su puntaje de proximidad sube; cuanto más cerca, mayor el " +
@@ -303,18 +314,16 @@ private fun LifecycleContent() {
 @Composable
 private fun PrivacyContent() {
     Paragraph(
-        "EcoSoft guarda tu correo, nombre y los reportes que envías (foto, " +
-            "ubicación, categoría y severidad) únicamente para gestionar su " +
-            "atención.",
+        "EcoSoft utiliza tu nombre y correo para gestionar la cuenta. La foto, el lugar " +
+            "y los datos que confirmas ayudan a priorizar el reporte y dar seguimiento a su atención.",
     )
     Paragraph(
-        "La ubicación se usa para priorizar y se guarda con seis decimales. Las " +
-            "imágenes se tratan bajo el principio de minimización: solo se sube " +
-            "la foto que eliges para el reporte.",
+        "Puedes usar el GPS o marcar el lugar manualmente. Un borrador se guarda en tu teléfono " +
+            "hasta que lo envías o lo descartas.",
     )
     Paragraph(
-        "Puedes eliminar tu cuenta desde Perfil. Se borran tu nombre, correo y " +
-            "credenciales, y tus reportes se conservan sin vínculo identificable.",
+        "Al eliminar la cuenta desde Perfil se desactiva el acceso y se sustituyen tus datos " +
+            "de identificación. La evidencia del reporte puede conservarse para su atención.",
         small = true,
     )
 }

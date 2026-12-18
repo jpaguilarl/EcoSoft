@@ -18,7 +18,7 @@ export const NotificationItemSchema = registry.register(
   'NotificationItem',
   z.object({
     id: z.uuid(),
-    type: z.literal('report_status'),
+    type: z.enum(['report_status', 'hazard_report']),
     title: z.string(),
     body: z.string(),
     reportId: z.uuid().nullable(),

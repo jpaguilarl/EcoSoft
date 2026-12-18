@@ -1,3 +1,4 @@
+import { createPublicInfoRouter } from './modules/info/public-info.routes.js';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { Scalar } from '@scalar/express-api-reference';
@@ -210,6 +211,8 @@ export function createApp(deps: AppDependencies = {}): Express {
   app.use(
     createHealthRouter({ checkDatabase: checkDatabaseProbe, checkStorage: checkStorageProbe }),
   );
+
+  app.use(createPublicInfoRouter(config.priority));
 
   const openApiDocument = buildOpenApiDocument(config);
   app.get('/openapi.json', (_req, res) => {

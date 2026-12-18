@@ -4,6 +4,7 @@ import { AppError } from '../../lib/http-error.js';
 import type { Logger } from '../../lib/logger.js';
 import { parseRequest } from '../../lib/validation.js';
 import { createRequireAuth, requireRole } from '../auth/middleware.js';
+import { assertDistrictPoint, assertDistrictResource } from '../municipal/districts.js';
 import type { UsersRepository } from '../auth/users.repository.js';
 import type { RecyclingPointListFilter } from './recycling-points.repository.js';
 import {
@@ -113,6 +114,7 @@ export function createRecyclingPointsRouter(deps: RecyclingPointsRouterDeps): Ro
         ...(near === undefined ? {} : { near }),
         ...(query.stream === undefined ? {} : { stream: query.stream }),
         ...(query.categoryId === undefined ? {} : { categoryId: query.categoryId }),
+        ...(query.district === undefined ? {} : { districtCode: query.district }),
       }),
     );
   });
@@ -120,6 +122,11 @@ export function createRecyclingPointsRouter(deps: RecyclingPointsRouterDeps): Ro
   router.post('/recycling-points', ...municipal, async (req, res) => {
     const startedAt = Date.now();
     const body = parseRequest(CreateRecyclingPointRequestSchema, req.body);
+    await assertDistrictPoint(
+      req.authUser?.municipalDistrictCode,
+      body.location.latitude,
+      body.location.longitude,
+    );
     const point = await service.create(actorId(req), {
       name: body.name,
       type: body.type,
@@ -155,6 +162,11 @@ export function createRecyclingPointsRouter(deps: RecyclingPointsRouterDeps): Ro
         'at least one of name, type, location, address, schedule, acceptedStreams or acceptedCategoryIds is required',
       );
     }
+    const district = req.authUser?.municipalDistrictCode;
+    await assertDistrictResource(district, 'recycling', id);
+    if (body.location !== undefined) {
+      await assertDistrictPoint(district, body.location.latitude, body.location.longitude);
+    }
     const point = await service.update(id, {
       ...(body.name === undefined ? {} : { name: body.name }),
       ...(body.type === undefined ? {} : { type: body.type }),
@@ -178,6 +190,7 @@ export function createRecyclingPointsRouter(deps: RecyclingPointsRouterDeps): Ro
   router.delete('/recycling-points/:id', ...municipal, async (req, res) => {
     const startedAt = Date.now();
     const id = idParam(req);
+    await assertDistrictResource(req.authUser?.municipalDistrictCode, 'recycling', id);
     const point = await service.remove(id);
     deps.logger.info(
       { pointId: id, userId: req.authUser?.id, durationMs: Date.now() - startedAt },

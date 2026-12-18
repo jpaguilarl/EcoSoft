@@ -262,6 +262,14 @@ export class DefaultReportsService implements ReportsService {
         if (created === null) {
           throw new Error('report disappeared after insert');
         }
+
+        if (priorityCategory.stream === 'peligroso') {
+          await tx.enqueueHazardNotification({
+            reportId,
+            categoryLabel: category.name,
+          });
+        }
+
         return created;
       });
 
@@ -364,6 +372,9 @@ export class DefaultReportsService implements ReportsService {
           newPriorityScore: report.priorityScore,
         },
       });
+      if (category.stream === 'peligroso' && before.category.stream.code !== 'peligroso') {
+        await tx.enqueueHazardNotification({ reportId: id, categoryLabel: report.category.name });
+      }
       return { report, history: await tx.getHistory(id) };
     });
   }

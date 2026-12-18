@@ -11,7 +11,6 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navDeepLink
 import androidx.navigation.navigation
 import com.ecosoft.app.domain.model.SessionState
 import com.ecosoft.app.domain.model.UserRole
@@ -33,6 +32,7 @@ import com.ecosoft.app.ui.home.HomeScreen
 import com.ecosoft.app.ui.info.InfoScreen
 import com.ecosoft.app.ui.map.MapScreen
 import com.ecosoft.app.ui.municipal.MunicipalInboxScreen
+import com.ecosoft.app.ui.municipal.MunicipalTerritoryScreen
 import com.ecosoft.app.ui.municipal.MunicipalReportDetailScreen
 import com.ecosoft.app.ui.notifications.NotificationsScreen
 import com.ecosoft.app.ui.zones.ZonesScreen
@@ -89,7 +89,9 @@ fun EcoNavHost() {
                     }
                     val reportId = appViewModel.consumePendingReportId()
                     if (reportId != null) {
-                        navController.navigate(Destinations.reportDetail(reportId)) { launchSingleTop = true }
+                        navController.navigate(Destinations.notificationReport(reportId, state.user.role)) {
+                            launchSingleTop = true
+                        }
                     } else if (state.user.role == UserRole.CITIZEN && appViewModel.hasUnownedReports()) {
                         navController.navigate(Destinations.PENDING) { launchSingleTop = true }
                     }
@@ -114,9 +116,10 @@ fun EcoNavHost() {
     // pendingReportId and are consumed by the effect above.
     LaunchedEffect(deepLinkReport, sessionState) {
         if (deepLinkReport == null) return@LaunchedEffect
-        if (sessionState is SessionState.Authenticated) {
-            appViewModel.consumeDeepLinkEvent()?.let { reportId ->
-                navController.navigate(Destinations.reportDetail(reportId)) {
+        val role = (sessionState as? SessionState.Authenticated)?.user?.role
+        if (role != null) {
+            appViewModel.consumePendingReportId()?.let { reportId ->
+                navController.navigate(Destinations.notificationReport(reportId, role)) {
                     launchSingleTop = true
                 }
             }
@@ -175,6 +178,7 @@ fun EcoNavHost() {
         ) {
             composable(Destinations.CITIZEN_HOME) {
                 HomeScreen(
+                    onOpenRewards = { navController.navigate(Destinations.REWARDS) { launchSingleTop = true } },
                     selectedRoute = Destinations.CITIZEN_HOME,
                     onSelect = onTabSelect,
                     onStartCapture = {
@@ -268,8 +272,8 @@ fun EcoNavHost() {
                     onSelect = onTabSelect,
                     onOpenPrivacy = { navController.navigate(Destinations.PRIVACY) },
                     onOpenRewards = { navController.navigate(Destinations.MUNICIPAL_REWARDS) },
-                    onOpenZones = {
-                        navController.navigate(Destinations.ZONES) { launchSingleTop = true }
+                    onOpenTerritory = {
+                        navController.navigate(Destinations.TERRITORY) { launchSingleTop = true }
                     },
                     onOpenInfo = { section ->
                         navController.navigate(Destinations.info(section)) { launchSingleTop = true }
@@ -455,8 +459,11 @@ fun EcoNavHost() {
             NotificationsScreen(
                 onBack = { navController.popBackStack() },
                 onOpenReport = { reportId ->
-                    navController.navigate(Destinations.reportDetail(reportId)) {
-                        launchSingleTop = true
+                    val role = (sessionState as? SessionState.Authenticated)?.user?.role
+                    if (role != null) {
+                        navController.navigate(Destinations.notificationReport(reportId, role)) {
+                            launchSingleTop = true
+                        }
                     }
                 },
             )
@@ -472,10 +479,28 @@ fun EcoNavHost() {
         composable(Destinations.ZONES) {
             ZonesScreen(onBack = { navController.popBackStack() })
         }
+        composable(Destinations.TERRITORY) {
+            MunicipalTerritoryScreen(
+                onBack = { navController.popBackStack() },
+                onZones = { district ->
+                    navController.navigate(Destinations.districtZones(district.latitude, district.longitude))
+                },
+            )
+        }
+        composable(Destinations.DISTRICT_ZONES) { entry ->
+            val latitude = entry.arguments?.getString("latitude")?.toDoubleOrNull()
+            val longitude = entry.arguments?.getString("longitude")?.toDoubleOrNull()
+            if (latitude != null && longitude != null) {
+                ZonesScreen(
+                    onBack = { navController.popBackStack() },
+                    centerLatitude = latitude,
+                    centerLongitude = longitude,
+                )
+            }
+        }
 
         composable(
             route = Destinations.REPORT_DETAIL,
-            deepLinks = listOf(navDeepLink { uriPattern = Destinations.DEEP_LINK_REPORT }),
         ) { backStackEntry ->
             val role = (sessionState as? SessionState.Authenticated)?.user?.role
             val reportId = backStackEntry.arguments?.getString("reportId").orEmpty()

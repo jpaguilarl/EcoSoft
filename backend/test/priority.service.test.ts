@@ -50,6 +50,26 @@ function zone(overrides: Partial<PriorityZoneInput> = {}): PriorityZoneInput {
   };
 }
 
+describe('health and environmental public weights', () => {
+  it('applies each configured factor independently before adding the contributions', () => {
+    const base = baseInput({ config: DEFAULT_PRIORITY_CONFIG });
+    expect(computePriority(base).score).toBe(0);
+    expect(computePriority({ ...base, typeWeight: 100 }).score).toBe(60);
+    expect(computePriority({ ...base, zones: [zone({ weight: 1 })] }).score).toBe(20);
+    expect(computePriority({ ...base, activeReports: 6 }).score).toBe(15);
+    expect(computePriority({ ...base, severity: 3 }).score).toBe(5);
+    expect(
+      computePriority({
+        ...base,
+        typeWeight: 100,
+        zones: [zone({ weight: 1 })],
+        activeReports: 6,
+        severity: 3,
+      }),
+    ).toMatchObject({ score: 100, level: 'alta' });
+  });
+});
+
 describe('severity component', () => {
   it.each([
     [1, 0],

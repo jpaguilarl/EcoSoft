@@ -1,5 +1,10 @@
+import type { PoolClient } from 'pg';
 import { describe, expect, it } from 'vitest';
-import { statusNotificationCopy } from '../src/modules/notifications/notifications.copy.js';
+import {
+  hazardNotificationCopy,
+  statusNotificationCopy,
+} from '../src/modules/notifications/notifications.copy.js';
+import { enqueueHazardNotification } from '../src/modules/notifications/notifications.repository.js';
 import { MAX_ATTEMPTS, backoffSeconds } from '../src/modules/notifications/notifications.jobs.js';
 import { createFirebaseSender } from '../src/modules/notifications/fcm.sender.js';
 
@@ -25,6 +30,50 @@ describe('status notification copy', () => {
       expect(copy.body).not.toMatch(/\d+\.\d+/);
       expect(copy.body.toLowerCase()).not.toContain('calle');
     }
+  });
+});
+
+describe('hazardous-residue alert', () => {
+  it('writes civic copy without leaking coordinates or addresses', () => {
+    const copy = hazardNotificationCopy('Residuos peligrosos');
+    expect(copy).toEqual({
+      title: 'Alerta de residuo peligroso',
+      body: 'Nuevo reporte de Residuos peligrosos. Revisa la bandeja municipal.',
+    });
+    expect(copy.body).not.toMatch(/\d+\.\d+/);
+    expect(copy.body.toLowerCase()).not.toContain('calle');
+  });
+
+  it('enqueues an alert in one transaction for eligible municipal staff', async () => {
+    const calls: Array<{ sql: string; params: unknown[] }> = [];
+    const client = {
+      query: async (sql: string, params?: unknown[]) => {
+        calls.push({ sql, params: params ?? [] });
+        return { rows: [] };
+      },
+    } as unknown as PoolClient;
+
+    await enqueueHazardNotification(client, {
+      reportId: '11111111-1111-4111-8111-111111111111',
+      categoryLabel: 'Residuos peligrosos',
+    });
+
+    expect(calls).toHaveLength(1);
+    const call = calls.at(0);
+    if (call === undefined) throw new Error('No query was captured');
+    const { sql, params } = call;
+    expect(sql).toContain("u.role IN ('municipal', 'admin')");
+    expect(sql).toContain("'hazard_report'");
+    expect(sql).toContain('ST_Intersects(d.boundary, r.footprint::geometry)');
+    expect(sql).toContain(
+      "ON CONFLICT (user_id, report_id) WHERE type = 'hazard_report' DO NOTHING",
+    );
+    expect(sql).toContain('notification_outbox');
+    expect(params[0]).toBe('11111111-1111-4111-8111-111111111111');
+    expect(JSON.parse(String(params[3]))).toEqual({
+      type: 'hazard_report',
+      reportId: '11111111-1111-4111-8111-111111111111',
+    });
   });
 });
 

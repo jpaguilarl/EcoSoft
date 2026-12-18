@@ -76,6 +76,7 @@ internal data class RecyclingPoint(
     val acceptedStreams: List<String> = emptyList(),
     val acceptedCategoryIds: List<Int> = emptyList(),
     val sourceUrl: String? = null,
+    val type: String = "centro_acopio",
 ) {
     fun osmPoint() = OsmPoint(location.latitude, location.longitude)
 }

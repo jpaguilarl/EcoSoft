@@ -365,6 +365,210 @@
         "color": "verde"
       },
       "referencePriority": "baja"
+    },
+    {
+      "slug": "pilas-baterias",
+      "name": "Pilas y baterías",
+      "description": "Pilas gastadas y baterías pequeñas desechadas.",
+      "examples": [
+        "Pilas AA o AAA",
+        "Pilas de botón",
+        "Baterías pequeñas"
+      ],
+      "iconKey": "warning",
+      "defaultSeverity": 3,
+      "typeWeight": 100,
+      "handlingNote": "Evita manipular el material. Reporta la ubicación para que se evalúe su retiro.",
+      "id": 13,
+      "stream": {
+        "code": "peligroso",
+        "name": "Peligrosos",
+        "colorToken": "stream-red",
+        "description": "Residuos con riesgo para la salud o el ambiente que exigen un manejo diferenciado.",
+        "examples": [
+          "Pilas",
+          "Lámparas y luminarias",
+          "Medicinas vencidas",
+          "Envases de plaguicidas"
+        ],
+        "color": "rojo"
+      },
+      "referencePriority": "alta"
+    },
+    {
+      "slug": "quimicos",
+      "name": "Químicos y envases contaminados",
+      "description": "Productos químicos o recipientes con restos identificables.",
+      "examples": [
+        "Pinturas",
+        "Disolventes",
+        "Envases de plaguicidas"
+      ],
+      "iconKey": "warning",
+      "defaultSeverity": 3,
+      "typeWeight": 100,
+      "handlingNote": "Mantén distancia y registra el lugar sin abrir los recipientes.",
+      "id": 14,
+      "stream": {
+        "code": "peligroso",
+        "name": "Peligrosos",
+        "colorToken": "stream-red",
+        "description": "Residuos con riesgo para la salud o el ambiente que exigen un manejo diferenciado.",
+        "examples": [
+          "Pilas",
+          "Lámparas y luminarias",
+          "Medicinas vencidas",
+          "Envases de plaguicidas"
+        ],
+        "color": "rojo"
+      },
+      "referencePriority": "alta"
+    },
+    {
+      "slug": "cortopunzantes",
+      "name": "Agujas y objetos punzantes",
+      "description": "Objetos cortantes o punzantes que podrían estar contaminados.",
+      "examples": [
+        "Jeringas",
+        "Agujas",
+        "Lancetas"
+      ],
+      "iconKey": "warning",
+      "defaultSeverity": 3,
+      "typeWeight": 100,
+      "handlingNote": "Registra el lugar a distancia. Evita tocar o recoger los objetos.",
+      "id": 15,
+      "stream": {
+        "code": "peligroso",
+        "name": "Peligrosos",
+        "colorToken": "stream-red",
+        "description": "Residuos con riesgo para la salud o el ambiente que exigen un manejo diferenciado.",
+        "examples": [
+          "Pilas",
+          "Lámparas y luminarias",
+          "Medicinas vencidas",
+          "Envases de plaguicidas"
+        ],
+        "color": "rojo"
+      },
+      "referencePriority": "alta"
+    },
+    {
+      "slug": "poda",
+      "name": "Poda y restos de jardín",
+      "description": "Material vegetal separado de los demás residuos.",
+      "examples": [
+        "Ramas",
+        "Hojas",
+        "Césped"
+      ],
+      "iconKey": "compost",
+      "defaultSeverity": 2,
+      "typeWeight": 45,
+      "handlingNote": "Consulta las condiciones del servicio local para residuos de jardinería.",
+      "id": 16,
+      "stream": {
+        "code": "organico",
+        "name": "Orgánicos",
+        "colorToken": "stream-brown",
+        "description": "Restos de alimentos y de poda que pueden compostarse o valorizarse.",
+        "examples": [
+          "Restos de alimentos",
+          "Restos de poda",
+          "Hojarasca"
+        ],
+        "color": "marrón"
+      },
+      "referencePriority": "baja"
+    },
+    {
+      "slug": "textiles",
+      "name": "Textiles y calzado",
+      "description": "Prendas y calzado descartados en espacios públicos.",
+      "examples": [
+        "Ropa",
+        "Zapatos",
+        "Telas"
+      ],
+      "iconKey": "dry_cleaning",
+      "defaultSeverity": 1,
+      "typeWeight": 30,
+      "handlingNote": "Si el material es tuyo y está limpio, consulta alternativas de reutilización.",
+      "id": 17,
+      "stream": {
+        "code": "aprovechable",
+        "name": "Aprovechables",
+        "colorToken": "stream-green",
+        "description": "Residuos que pueden reincorporarse a un ciclo productivo mediante reciclaje o valorización.",
+        "examples": [
+          "Papel y cartón",
+          "Vidrio",
+          "Plástico",
+          "Textiles",
+          "Madera",
+          "Cuero",
+          "Latas"
+        ],
+        "color": "verde"
+      },
+      "referencePriority": "baja"
+    },
+    {
+      "slug": "neumaticos",
+      "name": "Llantas y neumáticos",
+      "description": "Neumáticos desechados de vehículos o bicicletas.",
+      "examples": [
+        "Llantas de auto",
+        "Llantas de moto",
+        "Llantas de bicicleta"
+      ],
+      "iconKey": "chair",
+      "defaultSeverity": 3,
+      "typeWeight": 70,
+      "handlingNote": "Reporta la ubicación y, si se aprecia, la cantidad de llantas.",
+      "id": 18,
+      "stream": {
+        "code": "especial",
+        "name": "Manejo especial",
+        "colorToken": "stream-special",
+        "description": "RCD, voluminosos y RAEE: el DL 1278 les da un manejo distinto al circuito municipal de cuatro colores. La NTP 900.058 no les asigna color.",
+        "examples": [
+          "RCD",
+          "Voluminosos",
+          "RAEE"
+        ],
+        "color": "neutro"
+      },
+      "referencePriority": "media"
+    },
+    {
+      "slug": "tecnopor",
+      "name": "Tecnopor y envases sucios",
+      "description": "Envases con restos de alimentos o materiales difíciles de recuperar.",
+      "examples": [
+        "Bandejas de tecnopor",
+        "Envases con grasa",
+        "Vasos desechables sucios"
+      ],
+      "iconKey": "delete_sweep",
+      "defaultSeverity": 2,
+      "typeWeight": 40,
+      "handlingNote": "Separa los envases limpios que acepte el programa de tu localidad.",
+      "id": 19,
+      "stream": {
+        "code": "no_aprovechable",
+        "name": "No aprovechables",
+        "colorToken": "stream-black",
+        "description": "Residuos que no tienen un circuito de valorización y se disponen en relleno sanitario.",
+        "examples": [
+          "Papel encerado o metalizado",
+          "Cerámicos",
+          "Colillas",
+          "Pañales"
+        ],
+        "color": "negro"
+      },
+      "referencePriority": "baja"
     }
   ],
   "streams": [

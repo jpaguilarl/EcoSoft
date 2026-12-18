@@ -100,6 +100,10 @@ export const RecyclingPointsQuerySchema = z.object({
   near: z.string().optional(),
   stream: RecyclingPointStreamSchema.optional(),
   categoryId: z.coerce.number().int().positive().optional(),
+  district: z
+    .string()
+    .regex(/^\d{6}$/)
+    .optional(),
 });
 
 // ---------------------------------------------------------------------------

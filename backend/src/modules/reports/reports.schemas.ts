@@ -638,6 +638,36 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
+  path: '/v1/municipal-districts',
+  tags: ['zones'],
+  summary: 'List districts available to municipal staff',
+  description: 'A district-scoped account only receives its assigned jurisdiction.',
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: {
+      description: 'District directory',
+      content: {
+        'application/json': {
+          schema: z.array(
+            z.object({
+              code: z.string(),
+              district: z.string(),
+              municipality: z.string(),
+              province: z.string(),
+              latitude: z.number(),
+              longitude: z.number(),
+            }),
+          ),
+        },
+      },
+    },
+    401: unauthorized,
+    403: forbidden,
+  },
+});
+
+registry.registerPath({
+  method: 'get',
   path: '/v1/zones',
   tags: ['zones'],
   summary: 'List sensitive zones',

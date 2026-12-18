@@ -49,6 +49,9 @@ import com.ecosoft.app.ui.common.EcoAsyncImage
 import com.ecosoft.app.core.designsystem.theme.streamFor
 import com.ecosoft.app.core.designsystem.theme.EcoTheme
 import com.ecosoft.app.domain.model.ReportSummary
+import com.ecosoft.app.core.network.CitizenActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.ecosoft.app.ui.common.CitizenDestinations
 import com.ecosoft.app.ui.common.EcoShell
 import java.text.SimpleDateFormat
@@ -68,12 +71,13 @@ fun HomeScreen(
     onOpenCategories: () -> Unit,
     onOpenPending: () -> Unit,
     onOpenNotifications: () -> Unit,
+    onOpenRewards: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     // Refresh the unread badge when returning from the notifications tray.
-    androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.refreshUnread() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshUnread() }
 
     EcoShell(
         title = "EcoSoft",
@@ -107,6 +111,12 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(EcoSpacing.md),
         ) {
             com.ecosoft.app.ui.pending.OfflineBanner(onSee = onOpenPending)
+            CitizenActivityCard(
+                name = state.user?.displayName?.trim()?.substringBefore(' '),
+                activity = state.activity,
+                onOpenRewards = onOpenRewards,
+                onOpenHistory = onOpenHistory,
+            )
             HomeMapPreview(state.recent, onOpenMap = onOpenMap)
             EcoPrimaryButton(
                 text = "Reportar incidencia",
@@ -291,5 +301,46 @@ internal fun formatRelative(epochMs: Long): String {
         minutes < 24 * 60 -> "Hace ${minutes / 60} h"
         minutes < 7 * 24 * 60 -> "Hace ${minutes / (24 * 60)} d"
         else -> SimpleDateFormat("d MMM yyyy", Locale.forLanguageTag("es")).format(Date(epochMs))
+    }
+}
+
+@Composable
+private fun CitizenActivityCard(
+    name: String?,
+    activity: CitizenActivity?,
+    onOpenRewards: () -> Unit,
+    onOpenHistory: () -> Unit,
+) {
+    Surface(
+        shape = EcoShape.md,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(EcoSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(EcoSpacing.sm),
+        ) {
+            Text(name?.takeIf { it.isNotBlank() }?.let { "Hola, $it" } ?: "Tu actividad", style = EcoType.headlineLg)
+            EcoCard(onClick = onOpenRewards, modifier = Modifier.fillMaxWidth()) {
+                Text(activity?.balance?.toString() ?: "—", style = EcoType.headlineLg)
+                Text("Ecopuntos disponibles", style = EcoType.bodyMd)
+            }
+            EcoCard(onClick = onOpenHistory, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EcoSpacing.sm)) {
+                    ActivityCount(activity?.submitted, "Enviados", Modifier.weight(1f))
+                    ActivityCount(activity?.resolved, "Resueltos", Modifier.weight(1f))
+                    ActivityCount(activity?.accredited, "Validados", Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActivityCount(count: Int?, label: String, modifier: Modifier) {
+    Column(modifier) {
+        Text(count?.toString() ?: "—", style = EcoType.headlineMd)
+        Text(label, style = EcoType.bodySm, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

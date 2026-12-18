@@ -6,6 +6,17 @@ export interface StatusNotificationCopy {
 }
 
 /**
+ * Alert for municipal staff when a hazardous stream report is created. The
+ * copy never includes coordinates, addresses or the reporting citizen.
+ */
+export function hazardNotificationCopy(categoryLabel: string): StatusNotificationCopy {
+  return {
+    title: 'Alerta de residuo peligroso',
+    body: `Nuevo reporte de ${categoryLabel}. Revisa la bandeja municipal.`,
+  };
+}
+
+/**
  * Civic copy for status notifications. Never includes coordinates, exact
  * addresses or the acting municipal account (§5 of plan/08).
  */

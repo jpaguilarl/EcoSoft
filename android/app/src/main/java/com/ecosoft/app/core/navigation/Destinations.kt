@@ -1,5 +1,7 @@
 package com.ecosoft.app.core.navigation
 
+import com.ecosoft.app.domain.model.UserRole
+
 /** Route constants for the navigation shell (D1 shell + D2 auth). */
 object Destinations {
     const val SPLASH = "splash"
@@ -20,7 +22,10 @@ object Destinations {
     const val MUNICIPAL_MAP = "municipal/map"
     const val MUNICIPAL_PROFILE = "municipal/profile"
     const val MUNICIPAL_REPORT_DETAIL = "municipal/reports/{reportId}"
+    const val TERRITORY = "municipal/territory"
     const val ZONES = "municipal/zones"
+    const val DISTRICT_ZONES = "municipal/zones/{latitude}/{longitude}"
+    fun districtZones(latitude: Double, longitude: Double) = "municipal/zones/$latitude/$longitude"
 
     const val MY_REPORTS = "reports/mine"
     const val REWARDS = "citizen/rewards"
@@ -36,6 +41,11 @@ object Destinations {
     fun reportDetail(reportId: String): String = "reports/$reportId"
 
     fun municipalReport(reportId: String): String = "municipal/reports/$reportId"
+
+    fun notificationReport(reportId: String, role: UserRole): String = when (role) {
+        UserRole.CITIZEN -> reportDetail(reportId)
+        UserRole.MUNICIPAL, UserRole.ADMIN -> municipalReport(reportId)
+    }
 
     const val CAMERA = "capture/camera"
     const val CONFIRM = "capture/confirm/{draftId}"
@@ -53,8 +63,6 @@ object Destinations {
         "&category=${java.net.URLEncoder.encode(category, "UTF-8")}&queued=$queued"
 
     const val GALLERY = "debug/gallery"
-
-    const val DEEP_LINK_REPORT = "ecosoft://reports/{reportId}"
 
     val AUTH_ROUTES = setOf(WELCOME, LOGIN, RECOVERY, REGISTER, PRIVACY)
     val OFFLINE_ROUTES = setOf(CAMERA, CONFIRM, PENDING)

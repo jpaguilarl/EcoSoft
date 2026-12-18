@@ -498,9 +498,12 @@ private fun WasteChoices(
     onSelect: (ReportCategory) -> Unit,
     onMore: () -> Unit,
 ) {
-    val quickSlugs = listOf("plasticos", "papel", "organicos", "peligrosos")
-    quickSlugs.mapNotNull { slug -> categories.firstOrNull { it.slug == slug } }.chunked(2).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EcoSpacing.sm)) {
+    val quickSlugs = listOf("plasticos", "papel", "organicos", "pilas-baterias")
+    quickSlugs.mapNotNull { slug ->
+        categories.firstOrNull { it.slug == slug }
+            ?: categories.firstOrNull { slug == "pilas-baterias" && it.slug == "peligrosos" }
+    }.chunked(2).forEach { row ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EcoSpacing.sm)) {
             row.forEach { category ->
                 val isSelected = selected?.id == category.id
                 val palette = EcoTheme.colors.streamFor(category.stream.colorToken)
@@ -508,14 +511,14 @@ private fun WasteChoices(
                     color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
                         else MaterialTheme.colorScheme.surface,
                     shape = EcoShape.md,
-                    modifier = Modifier.weight(1f).heightIn(min = 72.dp)
+                    modifier = Modifier.weight(1f).heightIn(min = 90.dp)
                         .border(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, EcoShape.md)
                         .clip(EcoShape.md).selectable(selected = isSelected, role = Role.RadioButton) { onSelect(category) },
                 ) {
-                    Row(
+                    Column(
                         Modifier.padding(EcoSpacing.sm),
-                        horizontalArrangement = Arrangement.spacedBy(EcoSpacing.xs),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(EcoSpacing.xs),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(
                             modifier = Modifier.size(38.dp).background(palette.container, CircleShape),
@@ -531,11 +534,11 @@ private fun WasteChoices(
                         Text(
                             when (category.slug) {
                                 "plasticos" -> "Plásticos"
-                                "peligrosos" -> "Pilas y peligrosos"
+                                "peligrosos" -> "Peligrosos"
                                 else -> category.name
                             },
-                            style = EcoType.labelLg,
-                            modifier = Modifier.weight(1f),
+                            style = EcoType.titleMd,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
                     }
                 }
@@ -544,7 +547,7 @@ private fun WasteChoices(
         }
     }
     EcoSecondaryButton(
-        text = if (selected != null && selected.slug !in quickSlugs) "${selected.name} · Cambiar" else "Ver todos los materiales",
+        text = if (selected != null && selected.slug !in quickSlugs && selected.slug != "peligrosos") "${selected.name} · Cambiar" else "Ver todos los materiales",
         icon = EcoIcons.Filter, onClick = onMore, fullWidth = true,
     )
 }

@@ -363,6 +363,12 @@ client-provided `typeWeight` or `stream`.
    - returns **201** (or **200** on an idempotent replay) with `category.stream`
      and the full `priority.breakdown`.
 
+### Información pública y actividad ciudadana
+
+- Las páginas `/como-funciona`, `/privacidad` y `/terminos` están disponibles sin iniciar sesión. La página de funcionamiento muestra los pesos y umbrales que utiliza la API desplegada.
+- `GET /v1/rewards/summary` devuelve a la cuenta ciudadana su saldo, sus reportes enviados, los resueltos y los acreditados. Los borradores locales se consultan en Reportes guardados.
+- La migración `025_lima_metropolitana_sensitive_zones.sql` incorpora límites distritales referenciales del [INEI publicados por el MINAM](https://geoservidorperu.minam.gob.pe/arcgis/rest/services/Servicios_Riesgos_DGCCD/Limite_Distrital/MapServer/0) y zonas sensibles de [OpenStreetMap, ODbL](https://www.openstreetmap.org/copyright), con datos del [extracto de Perú de Geofabrik](https://download.geofabrik.de/south-america/peru.html). Las zonas conservan el contorno cuando existe. Los lugares representados por puntos tienen una referencia circular de 20 m. La cobertura depende de la cartografía y puede ampliarse desde el mapa municipal.
+
 ### Prioridad sanitaria y ambiental (v4)
 
 EcoSoft ayuda a la ciudadanía a comunicar acumulaciones y a la municipalidad a decidir dónde actuar primero para reducir la exposición a residuos en espacios públicos. El Decreto Legislativo 1278, artículo 30, respalda el criterio de peligrosidad del catálogo. La guía de la OMS sobre residuos sólidos y salud explica las vías de exposición y la mayor vulnerabilidad de los niños. Los pesos, distancias y umbrales de abajo son parámetros operativos del proyecto.
@@ -661,3 +667,25 @@ No secrets are required; all values are CI-only dummies.
   `requireRole` from `src/modules/auth/middleware.ts`; the emitted access
   tokens (`aud=ecosoft-android`) are the contract. D3 modules are injected into
   `createApp({ reports: … })`; the priority worker belongs to `server.ts`.
+
+### Cobertura distrital y gestión territorial
+
+Las migraciones 020 a 023 agregan un directorio de 13 distritos de Lima y Callao con límites censales referenciales, siete tipos de residuo y zonas sensibles de OpenStreetMap. Los datos no representan un convenio con las municipalidades. La cobertura cartográfica es parcial y se conserva la atribución a las fuentes. Las zonas importadas conservan su identificador OSM.
+
+Dentro de **Perfil → Gestión territorial**, el personal puede abrir el mapa de zonas sensibles y añadir o editar lugares de reciclaje con ubicación y categorías admitidas. El servidor restringe la bandeja priorizada, los cambios de estado y la gestión de zonas y estaciones a la jurisdicción de las cuentas asignadas. Los reportes de tramo se consideran dentro de un distrito cuando su geometría intersecta su límite cartográfico. Los registros de instalaciones se comprueban por su ubicación. Las cuentas municipales previas mantienen su acceso hasta que se les asigna un distrito.
+
+Solo un operador con acceso de administración de la base puede provisionar otra cuenta con el comando de abajo. La contraseña se lee de la variable de entorno `ECOSOFT_NEW_MUNICIPAL_PASSWORD` y se guarda como hash. Una cuenta ciudadana anterior no se transforma al usar este comando.
+
+```powershell
+npm run db:add-municipal -- 150121 correo@dominio.institucional "Nombre de la cuenta"
+```
+
+Aplica primero `npm run db:migrate`. La aplicación utiliza el catálogo de la API al conectarse y contiene una copia de las 19 opciones para preparar borradores sin conexión. Los identificadores de las 12 categorías anteriores se mantuvieron.
+
+[Cartografía distrital de referencia](https://geoservidorperu.minam.gob.pe/arcgis/rest/services/Servicios_Riesgos_DGCCD/Limite_Distrital/MapServer/0) · [Datos de OpenStreetMap y licencia ODbL](https://www.openstreetmap.org/copyright).
+
+### Avisos de residuos peligrosos
+
+El alta de un residuo peligroso o la corrección de un reporte pendiente a ese tipo genera un aviso en la bandeja municipal. Las cuentas asignadas reciben el aviso si la geometría del reporte intersecta su distrito. Las cuentas autorizadas de alcance general conservan su cobertura. La bandeja guarda una sola alerta por destinatario y reporte, y las notificaciones de cambio de estado del ciudadano se conservan por separado.
+
+La aplicación abre la ficha según el rol de la sesión. La bandeja integrada funciona con la API y la base de datos. El envío de avisos del sistema requiere una configuración activa de Firebase Cloud Messaging.

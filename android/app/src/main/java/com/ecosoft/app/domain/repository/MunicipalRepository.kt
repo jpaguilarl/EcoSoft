@@ -23,6 +23,8 @@ interface MunicipalRepository {
     ): ReportDetail
 
     suspend fun zones(): List<SensitiveZone>
+    suspend fun zonesIn(bbox: String): List<SensitiveZone> = zones()
+    suspend fun assignedDistrictName(): String? = null
     suspend fun createZone(
         name: String,
         type: String,

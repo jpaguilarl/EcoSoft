@@ -6,6 +6,7 @@ import { AppError } from '../../lib/http-error.js';
 import { parseRequest } from '../../lib/validation.js';
 import { createRequireAuth, requireRole, type RequireAuthDeps } from '../auth/middleware.js';
 import { registry } from '../openapi/registry.js';
+import { assertDistrictResource } from '../municipal/districts.js';
 
 const MINIMUM_BALANCE = 200;
 const MAX_REDEMPTIONS_PER_PRODUCT = 2;
@@ -15,6 +16,25 @@ const redeemInput = z.object({ productId: uuid, requestId: uuid });
 const transitionInput = z.object({ status: z.enum(['aprobado', 'entregado', 'rechazado']) });
 const rewardsSecurity = [{ bearerAuth: [] }];
 const rewardId = z.object({ id: uuid });
+const activitySummary = z.object({
+  balance: z.number().int(),
+  submitted: z.number().int().nonnegative(),
+  resolved: z.number().int().nonnegative(),
+  accredited: z.number().int().nonnegative(),
+});
+registry.registerPath({
+  method: 'get',
+  path: '/v1/rewards/summary',
+  tags: ['rewards'],
+  security: rewardsSecurity,
+  summary: 'Read the citizen activity and eco-points summary',
+  responses: {
+    200: {
+      description: 'Balance and report counters owned by the authenticated citizen.',
+      content: { 'application/json': { schema: activitySummary } },
+    },
+  },
+});
 registry.registerPath({
   method: 'get',
   path: '/v1/rewards',
@@ -117,6 +137,18 @@ export function createRewardsRouter(deps: RequireAuthDeps): Router {
   const citizen = [auth, requireRole('citizen')];
   const municipal = [auth, requireRole('municipal')];
 
+  router.get('/rewards/summary', citizen, async (req: Request, res: Response) => {
+    const result = await query<z.infer<typeof activitySummary>>(
+      `SELECT wallet.balance,
+              (SELECT count(*)::int FROM reports WHERE user_id = $1) AS submitted,
+              (SELECT count(*)::int FROM reports WHERE user_id = $1 AND status = 'resuelto') AS resolved,
+              (SELECT count(*)::int FROM reward_verifications WHERE user_id = $1) AS accredited
+       FROM (${balanceSql}) wallet`,
+      [req.auth!.userId],
+    );
+    res.json(result.rows[0]);
+  });
+
   router.get('/rewards', citizen, async (req: Request, res: Response) => {
     const userId = req.auth!.userId;
     const [balance, products, redemptions, credits] = await Promise.all([
@@ -201,6 +233,7 @@ export function createRewardsRouter(deps: RequireAuthDeps): Router {
     municipal,
     async (req: Request, res: Response) => {
       const reportId = parseRequest(uuid, req.params['id']);
+      await assertDistrictResource(req.authUser?.municipalDistrictCode, 'report', reportId);
       const record = await query<{ verified: boolean }>(
         `SELECT EXISTS (
         SELECT 1 FROM reward_verifications WHERE report_id = $1
@@ -218,6 +251,7 @@ export function createRewardsRouter(deps: RequireAuthDeps): Router {
     municipal,
     async (req: Request, res: Response) => {
       const reportId = parseRequest(uuid, req.params['id']);
+      await assertDistrictResource(req.authUser?.municipalDistrictCode, 'report', reportId);
       const result = await query(
         `INSERT INTO reward_verifications (report_id, user_id, verified_by)
          SELECT r.id, r.user_id, $2 FROM reports r JOIN users u ON u.id = r.user_id

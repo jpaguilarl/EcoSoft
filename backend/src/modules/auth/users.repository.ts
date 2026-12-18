@@ -19,6 +19,7 @@ export interface UserRow {
   readonly googleSub: string | null;
   readonly displayName: string;
   readonly role: UserRole;
+  readonly municipalDistrictCode?: string;
   readonly isActive: boolean;
   readonly deletedAt: Date | null;
   readonly createdAt: Date;
@@ -63,6 +64,7 @@ const USER_COLUMNS = `id,
        google_sub,
        display_name,
        role,
+       municipal_district_code,
        is_active,
        deleted_at,
        created_at,
@@ -75,6 +77,7 @@ interface RawUserRow {
   readonly google_sub: string | null;
   readonly display_name: string;
   readonly role: string;
+  readonly municipal_district_code: string | null;
   readonly is_active: boolean;
   readonly deleted_at: Date | null;
   readonly created_at: Date;
@@ -90,6 +93,7 @@ function mapRow(row: RawUserRow): UserRow {
     displayName: row.display_name,
     // `admin` exists in the enum but is never provisioned by D2 flows.
     role: row.role as UserRole,
+    ...(row.municipal_district_code ? { municipalDistrictCode: row.municipal_district_code } : {}),
     isActive: row.is_active,
     deletedAt: row.deleted_at,
     createdAt: row.created_at,

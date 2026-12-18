@@ -52,6 +52,8 @@ internal fun ReportLocationPicker(
     markingStart: Boolean = false,
     startOfExtent: GeoPoint? = null,
     error: String? = null,
+    pointTitle: String = "Marca el lugar del reporte",
+    pointDescription: String = "Mueve el mapa hasta ubicar el punto donde están los residuos.",
 ) {
     val initialViewport = remember {
         if (latitude != null && longitude != null) {
@@ -87,7 +89,7 @@ internal fun ReportLocationPicker(
                             when {
                                 endOfExtent -> "Marca el fin del tramo"
                                 markingStart -> "Marca el inicio del tramo"
-                                else -> "Marca el lugar del reporte"
+                                else -> pointTitle
                             },
                             style = EcoType.titleMd,
                         )
@@ -95,7 +97,7 @@ internal fun ReportLocationPicker(
                             when {
                                 endOfExtent -> "Mueve el pin al fin de la acumulación. La letra A indica el inicio."
                                 markingStart -> "Mueve el mapa hasta que el pin esté donde empieza la acumulación."
-                                else -> "Mueve el mapa hasta ubicar el punto donde están los residuos."
+                                else -> pointDescription
                             },
                             style = EcoType.bodySm,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

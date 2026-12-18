@@ -14,6 +14,7 @@ export interface BBox {
 
 export interface RecyclingPointListFilter {
   readonly bbox?: BBox;
+  readonly districtCode?: string;
   readonly near?: {
     readonly latitude: number;
     readonly longitude: number;
@@ -162,6 +163,13 @@ export class PgRecyclingPointsRepository implements RecyclingPointsRepository {
       return `$${params.length}`;
     };
 
+    if (filter.districtCode !== undefined) {
+      clauses.push(
+        'EXISTS (SELECT 1 FROM municipal_districts d WHERE d.code = ' +
+          add(filter.districtCode) +
+          ' AND ST_Covers(d.boundary,rp.location::geometry))',
+      );
+    }
     if (filter.bbox !== undefined) {
       const { minLng, minLat, maxLng, maxLat } = filter.bbox;
       clauses.push(

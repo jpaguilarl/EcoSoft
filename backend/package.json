@@ -26,7 +26,8 @@
     "db:import-zones": "tsx src/db/import-sensitive-zones.ts",
     "storage:init": "tsx src/db/init-storage.ts",
     "storage:cleanup": "tsx src/db/storage-cleanup.ts",
-    "db:set-password": "tsx src/db/set-password.ts"
+    "db:set-password": "tsx src/db/set-password.ts",
+    "db:add-municipal": "tsx src/db/add-municipal-user.ts"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "9.1.0",

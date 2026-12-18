@@ -3,6 +3,9 @@ package com.ecosoft.app.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ecosoft.app.core.session.SessionManager
+import com.ecosoft.app.core.network.CitizenActivity
+import com.ecosoft.app.core.network.RewardsApi
+import kotlinx.coroutines.CancellationException
 import com.ecosoft.app.domain.model.ReportCategory
 import com.ecosoft.app.domain.model.ReportDraft
 import com.ecosoft.app.domain.model.ReportSummary
@@ -25,6 +28,7 @@ data class HomeUiState(
     val categoryChips: List<ReportCategory> = emptyList(),
     val pendingDraft: ReportDraft? = null,
     val unreadCount: Int = 0,
+    val activity: CitizenActivity? = null,
     val loading: Boolean = true,
     val error: String? = null,
 )
@@ -37,6 +41,7 @@ class HomeViewModel @Inject constructor(
     private val reports: ReportsQueryRepository,
     private val catalogRepository: CatalogRepository,
     private val notifications: NotificationsRepository,
+    private val rewards: RewardsApi,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(HomeUiState())
@@ -45,7 +50,9 @@ class HomeViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             sessionManager.currentUser.collect { user ->
-                _state.update { it.copy(user = user) }
+                _state.update { previous ->
+                    previous.copy(user = user, activity = previous.activity.takeIf { previous.user?.id == user?.id })
+                }
             }
         }
         viewModelScope.launch {
@@ -56,6 +63,7 @@ class HomeViewModel @Inject constructor(
 
     /** Warm refresh on return: badge, recent reports and pending draft, no spinner. */
     fun refreshUnread() {
+        viewModelScope.launch { refreshActivity() }
         viewModelScope.launch {
             val unread = runCatching { notifications.unreadCount() }.getOrNull()
             val recent = runCatching { reports.myReports(page = 1, pageSize = 3) }.getOrNull()
@@ -74,7 +82,22 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun refresh() {        viewModelScope.launch {
+    private suspend fun refreshActivity() {
+        val userId = sessionManager.currentUser.value?.id ?: return
+        val result = try {
+            rewards.summary().body()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        if (result != null && sessionManager.currentUser.value?.id == userId) {
+            _state.update { it.copy(activity = result) }
+        }
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             val recentResult = runCatching { reports.myReports(page = 1, pageSize = 3) }
             val catalogResult = runCatching { catalogRepository.load() }

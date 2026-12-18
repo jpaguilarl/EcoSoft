@@ -41,7 +41,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
         ) {
             PrivacySection(
                 "Qué datos usa EcoSoft",
-                "El nombre y el correo identifican tu cuenta. La fecha de nacimiento se utiliza durante el registro para comprobar la edad mínima. Al reportar, se guardan la foto, el punto en el mapa, el tipo de residuo, la severidad y tus observaciones.",
+                "Usamos tu nombre y correo para identificar tu cuenta. El registro por correo verifica la fecha de nacimiento sin incorporarla al perfil. Al enviar un reporte se guardan la foto elegida, el punto o tramo confirmado, el material, tu valoración y las observaciones que incluyas.",
             )
             PrivacySection(
                 "Cámara, ubicación y permisos",
@@ -52,12 +52,16 @@ fun PrivacyScreen(onBack: () -> Unit) {
                 "Las personas con una sesión iniciada pueden ver la foto y el punto del reporte. Las observaciones y el historial de cambios están disponibles para quien lo creó y para personal municipal autorizado. El nombre y el correo de la cuenta no se muestran en el mapa.",
             )
             PrivacySection(
-                "Asistente de residuos",
-                "El asistente consulta el catálogo en el dispositivo y usa tu descripción para sugerir un tipo de residuo. La conversación se mantiene en el dispositivo.",
+                "Sugerencias y borradores",
+                "El etiquetado de la foto propone un material que puedes confirmar o corregir. Los borradores y sus fotografías quedan en el teléfono hasta que los envías o los descartas desde Reportes guardados.",
             )
             PrivacySection(
                 "Cuenta y derechos",
-                "Desde Perfil puedes consultar tu cuenta y solicitar su eliminación. La aplicación trata datos para permitir el acceso, tramitar reportes y comunicar cambios de estado. La Ley N.° 29733 reconoce derechos de acceso, rectificación, cancelación y oposición.",
+                "Desde Perfil puedes corregir tu nombre o eliminar la cuenta. La eliminación desactiva el acceso y sustituye los datos de identificación de la cuenta. La evidencia del reporte puede seguir disponible para su atención. La Ley N.° 29733 reconoce los derechos de acceso, rectificación, cancelación y oposición.",
+            )
+            PrivacySection(
+                "Servicios y avisos",
+                "La API aloja cuentas y reportes en Render. Si eliges entrar con Google, EcoSoft recibe el perfil básico necesario para la sesión. Los avisos se consultan en la app. Cuando está habilitada la entrega al teléfono, Firebase Cloud Messaging utiliza un identificador del dispositivo para enviarlos.",
             )
             EcoTextAction(
                 text = "Consultar la Autoridad de Protección de Datos",

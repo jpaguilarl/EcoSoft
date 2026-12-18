@@ -314,7 +314,7 @@ fun RegisterScreen(
         AlertDialog(
             onDismissRequest = { showTerms = false },
             title = { Text("Normas de convivencia") },
-            text = { Text("Envía reportes reales sobre residuos en espacios públicos. Evita duplicar incidentes y publicar rostros, identificaciones o información privada. Escribe con respeto y señala el lugar donde están los residuos.") },
+            text = { Text("Envía reportes reales de espacios públicos. Revisa el mapa para evitar duplicados y confirma el material y el lugar. Evita incluir personas identificables. Ante un residuo peligroso, mantén distancia y repórtalo sin manipularlo. Consulta los materiales que acepta cada punto de reciclaje.") },
             confirmButton = { EcoTextAction("Entendido", { showTerms = false }) },
         )
     }

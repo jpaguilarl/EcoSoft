@@ -2,11 +2,15 @@ package com.ecosoft.app.ui.zones
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ecosoft.app.domain.map.MapViewport
 import com.ecosoft.app.domain.model.SensitiveZone
 import com.ecosoft.app.domain.repository.MunicipalRepository
 import com.ecosoft.app.ui.municipal.toMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,20 +49,30 @@ class ZonesViewModel @Inject constructor(
     private val _state = MutableStateFlow(ZonesUiState())
     val state: StateFlow<ZonesUiState> = _state.asStateFlow()
 
-    init {
-        load()
+    private var bounds: String? = null
+    private var loadJob: Job? = null
+
+    fun updateViewport(viewport: MapViewport) {
+        val area = viewport.toBbox() ?: return
+        if (area == bounds) return
+        bounds = area
+        load(waitForMap = true)
     }
 
-    fun load() {
-        _state.update { it.copy(loading = true, error = null) }
-        viewModelScope.launch {
-            runCatching { repository.zones() }
-                .onSuccess { zones ->
-                    _state.update { it.copy(zones = zones, loading = false) }
-                }
-                .onFailure { error ->
-                    _state.update { it.copy(loading = false, error = error.toMessage()) }
-                }
+    fun load(waitForMap: Boolean = false) {
+        val area = bounds ?: return
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            if (waitForMap) delay(275)
+            _state.update { it.copy(loading = true, error = null) }
+            try {
+                val zones = repository.zonesIn(area)
+                _state.update { it.copy(zones = zones, loading = false) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _state.update { it.copy(loading = false, error = error.toMessage()) }
+            }
         }
     }
 

@@ -71,6 +71,8 @@ import org.osmdroid.views.MapView
 @Composable
 fun ZonesScreen(
     onBack: () -> Unit,
+    centerLatitude: Double = BuildConfig.DEFAULT_MAP_LAT,
+    centerLongitude: Double = BuildConfig.DEFAULT_MAP_LNG,
     viewModel: ZonesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -134,13 +136,14 @@ fun ZonesScreen(
         Box(modifier = Modifier.weight(1f)) {
             EcoMapView(
                 initialViewport = MapViewport(
-                    north = BuildConfig.DEFAULT_MAP_LAT + 0.006,
-                    south = BuildConfig.DEFAULT_MAP_LAT - 0.006,
-                    east = BuildConfig.DEFAULT_MAP_LNG + 0.006,
-                    west = BuildConfig.DEFAULT_MAP_LNG - 0.006,
+                    north = centerLatitude + 0.006,
+                    south = centerLatitude - 0.006,
+                    east = centerLongitude + 0.006,
+                    west = centerLongitude - 0.006,
                     zoom = 15.5f,
                 ),
                 modifier = Modifier.fillMaxSize(),
+                onViewportChanged = viewModel::updateViewport,
                 onMapReady = { mapView = it },
             )
 
@@ -241,7 +244,7 @@ fun ZonesScreen(
             ) {
                 item {
                     Text(
-                        text = "Zonas sensibles",
+                        text = "Zonas visibles en el mapa",
                         style = EcoType.headlineMd,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(vertical = EcoSpacing.sm),
@@ -292,14 +295,21 @@ fun ZonesScreen(
                         }
                     }
                 }
-                if (state.zones.isEmpty()) {
+                if (state.loading || state.error != null || state.zones.isEmpty()) {
                     item {
                         Text(
-                            text = "Todavía no hay zonas. Agrega la primera con el botón +.",
+                            text = when {
+                                state.loading -> "Buscando zonas cercanas…"
+                                state.error != null -> "No se pudieron cargar las zonas. Vuelve a intentarlo."
+                                else -> "No hay zonas registradas en esta parte del mapa."
+                            },
                             style = EcoType.bodyMd,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(EcoSpacing.md),
                         )
+                        if (state.error != null) {
+                            EcoTextAction(text = "Reintentar", onClick = { viewModel.load() })
+                        }
                     }
                 }
                 item { Spacer(Modifier.height(EcoSpacing.xl)) }

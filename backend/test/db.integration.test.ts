@@ -66,11 +66,18 @@ describeDb('database migrations and seed (integration)', () => {
       '012_report_media.sql',
       '013_recycling_points.sql',
       '014_exposure_geometries.sql',
+      '014_hazard_notifications.sql',
       '015_recompute_health_priorities.sql',
       '016_san_marcos_pilot_zones.sql',
       '017_report_category_history.sql',
       '018_lima_oeste_zones.sql',
       '019_published_recycling_points.sql',
+      '020_municipal_districts.sql',
+      '021_waste_catalog_expansion.sql',
+      '022_sensitive_zones_lima_central.sql',
+      '023_sensitive_zones_lima_districts.sql',
+      '024_deduplicate_hazard_alerts.sql',
+      '025_lima_metropolitana_sensitive_zones.sql',
     ]);
     for (const row of migrations.rows) {
       expect(row.checksum).toMatch(/^[0-9a-f]{64}$/);
@@ -106,7 +113,7 @@ describeDb('database migrations and seed (integration)', () => {
     const reports = await query<{ count: number }>('SELECT count(*)::int AS count FROM reports');
 
     expect(streams.rows[0]?.count).toBe(5);
-    expect(categories.rows[0]?.count).toBe(12);
+    expect(categories.rows[0]?.count).toBe(19);
     expect(users.rows[0]?.count).toBe(2);
     expect(zones.rows[0]?.count).toBeGreaterThan(300);
     expect(recyclingPoints.rows[0]?.count).toBe(4);
@@ -135,6 +142,13 @@ describeDb('database migrations and seed (integration)', () => {
       'metales',
       'textiles_madera',
       'papel',
+      'pilas-baterias',
+      'quimicos',
+      'cortopunzantes',
+      'poda',
+      'textiles',
+      'neumaticos',
+      'tecnopor',
     ]);
     expect(catalog.rows[0]).toMatchObject({
       type_weight: 100,
@@ -143,6 +157,91 @@ describeDb('database migrations and seed (integration)', () => {
       default_severity: 3,
     });
     expect(catalog.rows[11]).toMatchObject({ type_weight: 20, stream: 'aprovechable' });
+  });
+
+  it('scopes municipal data entry to the assigned district', async () => {
+    const config = loadConfig();
+    const app = createApp({ config, logger: silentLogger() });
+    const accounts = new PgUsersRepository();
+    const worker = await accounts.findByEmail('entidad@ecosoft.local');
+    const citizen = await accounts.findByEmail('test@ecosoft.local');
+    if (!worker || !citizen) throw new Error('Missing demo accounts');
+    const token = await signAccessToken({ userId: worker.id, role: 'municipal' }, config.jwtSecret);
+    const citizenToken = await signAccessToken(
+      { userId: citizen.id, role: 'citizen' },
+      config.jwtSecret,
+    );
+    const admin = { Authorization: 'Bearer ' + token };
+    await request(app)
+      .get('/v1/municipal-districts')
+      .set('Authorization', 'Bearer ' + citizenToken)
+      .expect(403);
+    const all = await request(app).get('/v1/municipal-districts').set(admin).expect(200);
+    expect(all.body).toHaveLength(13);
+
+    await query('UPDATE users SET municipal_district_code = $2 WHERE id = $1', [
+      worker.id,
+      '150101',
+    ]);
+    try {
+      const scoped = await request(app).get('/v1/municipal-districts').set(admin).expect(200);
+      expect(scoped.body).toHaveLength(1);
+      const { latitude, longitude } = scoped.body[0] as { latitude: number; longitude: number };
+      const other = all.body.find((d: { code: string }) => d.code === '150122');
+      const location = { latitude, longitude };
+      const outside = { latitude: other.latitude, longitude: other.longitude };
+      const zone = { name: 'Escuela de prueba territorial', type: 'colegio', radiusM: 30 };
+      const point = {
+        name: 'Centro de prueba territorial',
+        type: 'centro_acopio',
+        acceptedCategoryIds: [12],
+      };
+      await request(app)
+        .post('/v1/zones')
+        .set(admin)
+        .send({ ...zone, center: outside })
+        .expect(403);
+      const addedZone = await request(app)
+        .post('/v1/zones')
+        .set(admin)
+        .send({ ...zone, center: location })
+        .expect(201);
+      await request(app)
+        .patch('/v1/zones/' + addedZone.body.id)
+        .set(admin)
+        .send({ center: outside })
+        .expect(403);
+      await request(app)
+        .post('/v1/recycling-points')
+        .set(admin)
+        .send({ ...point, location: outside })
+        .expect(403);
+      const addedPoint = await request(app)
+        .post('/v1/recycling-points')
+        .set(admin)
+        .send({ ...point, location })
+        .expect(201);
+      await request(app)
+        .patch('/v1/recycling-points/' + addedPoint.body.id)
+        .set(admin)
+        .send({ location: outside })
+        .expect(403);
+      const points = await request(app)
+        .get('/v1/recycling-points?district=150101')
+        .set(admin)
+        .expect(200);
+      expect(points.body).toContainEqual(expect.objectContaining({ id: addedPoint.body.id }));
+      await request(app)
+        .delete('/v1/zones/' + addedZone.body.id)
+        .set(admin)
+        .expect(200);
+      await request(app)
+        .delete('/v1/recycling-points/' + addedPoint.body.id)
+        .set(admin)
+        .expect(200);
+    } finally {
+      await query('UPDATE users SET municipal_district_code = NULL WHERE id = $1', [worker.id]);
+    }
   });
 
   it('stores Argon2id password hashes and the seeded roles', async () => {
@@ -1087,7 +1186,7 @@ describeDb('D8 notifications outbox (integration)', () => {
       data: { reportId?: string; status?: string; type?: string };
     }>(
       `SELECT n.id, n.title, n.body, n.user_id, n.data
-       FROM notifications n WHERE n.report_id = $1`,
+       FROM notifications n WHERE n.report_id = $1 AND n.type = 'report_status'`,
       [report.id],
     );
     expect(notification.rows).toHaveLength(1);
@@ -1146,7 +1245,7 @@ describeDb('D8 notifications outbox (integration)', () => {
       `SELECT o.status, o.error
        FROM notification_outbox o
        JOIN notifications n ON n.id = o.notification_id
-       WHERE n.report_id = $1`,
+       WHERE n.report_id = $1 AND n.type = 'report_status'`,
       [report.id],
     );
     expect(outbox.rows[0]!.status).toBe('failed');
@@ -1164,7 +1263,7 @@ describeDb('D8 notifications outbox (integration)', () => {
       `SELECT o.status AS o_status, o.error AS o_error, n.id AS n_id
        FROM notification_outbox o
        JOIN notifications n ON n.id = o.notification_id
-       WHERE n.report_id = $1`,
+       WHERE n.report_id = $1 AND n.type = 'report_status'`,
       [report.id],
     );
     expect(rows.rows[0]!.o_status).toBe('failed');

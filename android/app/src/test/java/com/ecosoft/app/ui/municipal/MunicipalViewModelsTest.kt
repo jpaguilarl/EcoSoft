@@ -14,6 +14,7 @@ import com.ecosoft.app.domain.model.ReportPage
 import com.ecosoft.app.domain.model.ReportQueryResult
 import com.ecosoft.app.domain.model.ReportStatus
 import com.ecosoft.app.domain.model.ReportSummary
+import com.ecosoft.app.domain.map.MapViewport
 import com.ecosoft.app.domain.model.SensitiveZone
 import com.ecosoft.app.domain.model.Severity
 import com.ecosoft.app.domain.model.StatusEvent
@@ -319,6 +320,7 @@ class MunicipalViewModelsTest {
     fun `zone creation reports the recompute estimate`() {
         val repo = FakeMunicipal(estimated = 12)
         val vm = ZonesViewModel(repo)
+        vm.updateViewport(MapViewport(north = 4.73, south = 4.69, east = -73.98, west = -74.10, zoom = 15f))
         dispatcher.scheduler.advanceUntilIdle()
 
         vm.startCreate(4.711, -74.072)
@@ -346,6 +348,7 @@ class MunicipalViewModelsTest {
         )
         val repo = FakeMunicipal(zones = mutableListOf(zone))
         val vm = ZonesViewModel(repo)
+        vm.updateViewport(MapViewport(north = 4.73, south = 4.69, east = -73.98, west = -74.10, zoom = 15f))
         dispatcher.scheduler.advanceUntilIdle()
 
         vm.askDeactivate(zone)

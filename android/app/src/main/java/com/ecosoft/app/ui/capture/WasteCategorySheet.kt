@@ -4,8 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,12 +16,15 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,6 +39,7 @@ import com.ecosoft.app.core.designsystem.theme.EcoShape
 import com.ecosoft.app.core.designsystem.theme.EcoSpacing
 import com.ecosoft.app.core.designsystem.theme.EcoType
 import com.ecosoft.app.domain.model.ReportCategory
+import java.text.Normalizer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,12 +54,20 @@ internal fun WasteCategorySheet(
     onRetry: () -> Unit = {},
 ) {
     var choice by rememberSaveable(selectedId) { mutableIntStateOf(selectedId ?: -1) }
-    val groups = categories.groupBy { it.stream.name }
+    var search by rememberSaveable { mutableStateOf("") }
+    val groups = remember(categories, search) {
+        val query = search.searchable().trim()
+        categories.filter { category ->
+            category.name.searchable().contains(query) ||
+                category.examples.any { it.searchable().contains(query) } ||
+                category.stream.name.searchable().contains(query)
+        }.groupBy { it.stream.name }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = EcoSpacing.page)) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(.92f).navigationBarsPadding().padding(horizontal = EcoSpacing.page)) {
             Text(if (correcting) "Corregir tipo de residuo" else "Elige el tipo de residuo", style = EcoType.headlineLg)
             Text(
                 if (correcting) "La prioridad se actualizará y la municipalidad verá el cambio."
@@ -71,8 +83,23 @@ internal fun WasteCategorySheet(
                 )
                 if (!loading) EcoTextAction("Reintentar", onRetry)
             } else {
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    label = { Text("Buscar un residuo") },
+                    placeholder = { Text("Pilas, ropa, vidrio…") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(top = EcoSpacing.sm),
+                )
+                if (groups.isEmpty()) {
+                    Text(
+                        "No se encontraron coincidencias.",
+                        style = EcoType.bodyMd,
+                        modifier = Modifier.padding(vertical = EcoSpacing.md),
+                    )
+                }
                 LazyColumn(
-                    Modifier.heightIn(max = 400.dp),
+                    Modifier.weight(1f),
                     contentPadding = PaddingValues(vertical = EcoSpacing.sm),
                     verticalArrangement = Arrangement.spacedBy(EcoSpacing.xs),
                 ) {
@@ -80,8 +107,8 @@ internal fun WasteCategorySheet(
                         item(key = "stream-$name") {
                             Text(
                                 name,
-                                style = EcoType.labelLg,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = EcoType.headlineMd,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(top = EcoSpacing.sm, bottom = EcoSpacing.xs),
                             )
                         }
@@ -109,8 +136,8 @@ internal fun WasteCategorySheet(
                                         Text(category.name, style = EcoType.titleMd)
                                         if (category.examples.isNotEmpty()) {
                                             Text(
-                                                category.examples.take(3).joinToString(", "),
-                                                style = EcoType.bodySm,
+                                                category.examples.take(3).joinToString(" · "),
+                                                style = EcoType.bodyMd,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                         }
@@ -135,3 +162,7 @@ internal fun WasteCategorySheet(
         }
     }
 }
+
+private val accents = Regex("\\p{M}+")
+private fun String.searchable(): String =
+    Normalizer.normalize(this, Normalizer.Form.NFD).replace(accents, "").lowercase()

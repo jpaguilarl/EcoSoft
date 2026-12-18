@@ -10,7 +10,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import com.ecosoft.app.core.designsystem.theme.EcoAppAppearance
-import com.ecosoft.app.core.navigation.Destinations
 import com.ecosoft.app.core.navigation.EcoNavHost
 import com.ecosoft.app.core.session.SessionManager
 import dagger.hilt.android.AndroidEntryPoint
@@ -46,8 +45,12 @@ class MainActivity : ComponentActivity() {
     /** Deep links received without a session are parked until login (D2-T11). */
     private fun captureDeepLink(intent: Intent?) {
         val data = intent?.data ?: return
-        if (data.scheme == "ecosoft" && data.host == "reports") {
-            sessionManager.offerReportDeepLink(data.lastPathSegment ?: return)
-        }
+        if (data.scheme != "ecosoft" || data.host != "reports") return
+        val reportId = data.pathSegments.singleOrNull() ?: return
+        if (reportId.matches(ReportIdPattern)) sessionManager.offerReportDeepLink(reportId)
+    }
+
+    private companion object {
+        val ReportIdPattern = Regex("[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}")
     }
 }

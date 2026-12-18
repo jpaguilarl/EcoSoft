@@ -66,7 +66,7 @@ fun ProfileScreen(
     selectedRoute: String?,
     onSelect: (String) -> Unit,
     onOpenReports: (() -> Unit)? = null,
-    onOpenZones: (() -> Unit)? = null,
+    onOpenTerritory: (() -> Unit)? = null,
     onOpenInfo: ((String?) -> Unit)? = null,
     onOpenPrivacy: () -> Unit,
     onOpenRewards: (() -> Unit)? = null,
@@ -182,12 +182,12 @@ fun ProfileScreen(
                         onClick = onOpenReports,
                     )
                 }
-                if (onOpenZones != null) {
+                if (onOpenTerritory != null) {
                     ProfileRow(
                         icon = EcoIcons.Map,
-                        title = "Zonas sensibles",
-                        subtitle = "Colegios, agua y salud que elevan la prioridad",
-                        onClick = onOpenZones,
+                        title = "Gestión territorial",
+                        subtitle = "Distritos, zonas sensibles y lugares de reciclaje",
+                        onClick = onOpenTerritory,
                     )
                 }
                 if (onOpenNotifications != null) {

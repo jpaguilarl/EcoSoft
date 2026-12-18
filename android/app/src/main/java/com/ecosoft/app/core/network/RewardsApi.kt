@@ -9,6 +9,9 @@ import retrofit2.http.POST
 import retrofit2.http.Path
 
 interface RewardsApi {
+    @GET("rewards/summary")
+    suspend fun summary(): Response<CitizenActivity>
+
     @GET("rewards")
     suspend fun wallet(): Response<RewardWallet>
 
@@ -27,6 +30,9 @@ interface RewardsApi {
     @POST("municipal/rewards/reports/{id}/verify")
     suspend fun verify(@Path("id") id: String): Response<RewardVerification>
 }
+
+@Serializable
+data class CitizenActivity(val balance: Int, val submitted: Int, val resolved: Int, val accredited: Int)
 
 @Serializable
 data class RewardVerificationStatus(val verified: Boolean)

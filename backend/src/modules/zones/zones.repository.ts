@@ -2,9 +2,14 @@ import type { PoolClient } from 'pg';
 import { getPool } from '../../db/pool.js';
 import { AppError } from '../../lib/http-error.js';
 import type { BBox, ZoneFootprint, ZoneRecord, ZoneType } from '../reports/types.js';
-import { enqueueZoneRecompute, type EnqueuedJob } from '../priority/priority.repository.js';
+import {
+  countActiveReportsNearZone,
+  enqueueZoneRecompute,
+  type EnqueuedJob,
+} from '../priority/priority.repository.js';
 
 export interface ZoneListFilter {
+  readonly includeGeometry?: boolean;
   readonly bbox?: BBox;
   readonly near?: {
     readonly latitude: number;
@@ -61,14 +66,16 @@ interface RawZoneRow {
   readonly updated_at: Date;
 }
 
+const ZONE_FOOTPRINT =
+  'ST_AsGeoJSON(ST_Multi(ST_SimplifyPreserveTopology(footprint::geometry, 0.00002)))::json';
+
 const ZONE_SELECT = `id,
        name,
        type,
        ST_Y(center::geometry) AS latitude,
        ST_X(center::geometry) AS longitude,
        radius_m,
-       ST_AsGeoJSON(ST_Multi(ST_SimplifyPreserveTopology(footprint::geometry, 0.00002)))::json
-         AS footprint_json,
+       ${ZONE_FOOTPRINT} AS footprint_json,
        weight::float8 AS weight,
        is_active,
        created_by,
@@ -105,8 +112,10 @@ export class PgZonesRepository implements ZonesRepository {
 
     if (filter.bbox !== undefined) {
       const { minLng, minLat, maxLng, maxLat } = filter.bbox;
+      const view = `ST_MakeEnvelope(${add(minLng)}, ${add(minLat)}, ${add(maxLng)}, ${add(maxLat)}, 4326)::geography`;
       clauses.push(
-        `COALESCE(z.footprint::geography, z.center::geography) && ST_MakeEnvelope(${add(minLng)}, ${add(minLat)}, ${add(maxLng)}, ${add(maxLat)}, 4326)::geography`,
+        `((z.footprint IS NOT NULL AND z.footprint && ${view}) OR
+          (z.footprint IS NULL AND z.center && ${view}))`,
       );
     }
     if (filter.near !== undefined) {
@@ -117,8 +126,12 @@ export class PgZonesRepository implements ZonesRepository {
       );
     }
 
+    const projection =
+      filter.includeGeometry === false
+        ? ZONE_SELECT.replace(ZONE_FOOTPRINT, 'NULL::json')
+        : ZONE_SELECT;
     const result = await getPool().query<RawZoneRow>(
-      `SELECT ${ZONE_SELECT} FROM sensitive_zones z
+      `SELECT ${projection} FROM sensitive_zones z
        WHERE ${clauses.join(' AND ')}
        ORDER BY z.created_at ASC, z.id ASC`,
       params,
@@ -207,6 +220,15 @@ export class PgZonesRepository implements ZonesRepository {
         return { zone: mapZone(before) };
       }
 
+      const geometryChanged =
+        before.footprint_json === null &&
+        ((input.latitude !== undefined &&
+          input.longitude !== undefined &&
+          (input.latitude !== before.latitude || input.longitude !== before.longitude)) ||
+          (input.radiusM !== undefined && input.radiusM !== before.radius_m));
+      const previousCount = geometryChanged
+        ? await countActiveReportsNearZone(client, id, influenceM)
+        : 0;
       const result = await client.query<RawZoneRow>(
         `UPDATE sensitive_zones SET ${sets.join(', ')} WHERE id = $1 RETURNING ${ZONE_SELECT}`,
         params,
@@ -214,14 +236,17 @@ export class PgZonesRepository implements ZonesRepository {
       const row = result.rows[0];
       if (row === undefined) throw new Error('update zone returned no row');
 
-      const geometryChanged =
-        input.latitude !== undefined ||
-        input.longitude !== undefined ||
-        input.radiusM !== undefined;
-      const typeChanged = input.type !== undefined;
-
+      const changed = geometryChanged || row.type !== before.type || row.name !== before.name;
       let job: EnqueuedJob | undefined;
-      if (geometryChanged || typeChanged) {
+      if (changed && previousCount > 0) {
+        // The old footprint is gone. Recalculate both the previous and current area.
+        const result = await client.query<{ id: string }>(
+          "INSERT INTO priority_jobs (type) VALUES ('nightly_recompute') RETURNING id",
+        );
+        const estimatedReports =
+          previousCount + (await countActiveReportsNearZone(client, id, influenceM));
+        job = { jobId: result.rows[0]!.id, estimatedReports };
+      } else if (changed) {
         job = await enqueueZoneRecompute(client, id, influenceM);
       }
       await client.query('COMMIT');

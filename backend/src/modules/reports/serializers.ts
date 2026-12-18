@@ -131,7 +131,7 @@ function serializeNearestZone(report: ReportRecord): NearestZoneResponse | null 
 function serializeRecurrence(report: ReportRecord, config: PriorityConfig) {
   return {
     clusterId: report.cluster?.id ?? null,
-    activeCount: report.cluster?.activeCount ?? 0,
+    activeCount: Math.max(0, (report.priorityBreakdown.frequency?.activeReports ?? 1) - 1),
     windowDays: config.windowDays,
   };
 }
